@@ -416,6 +416,9 @@ function orgueApp() {
       // affiché sous le bouton "Rechercher doublons" (null tant que non lancé
       // dans cette session).
       dernierRapport: null,
+      // Compte rendu du dernier geste de fusion (ou de son annulation), affiché
+      // au-dessus de la liste de revue. `null` tant qu'aucun geste dans la session.
+      dernierGeste: null,
     },
 
     // =========================================================================
@@ -441,7 +444,89 @@ function orgueApp() {
       // restreint (ou étend au catalogue entier, cf. correspondanceCandidatsAffiches)
       // ce qui est montré. Vide = comportement d'origine strictement inchangé.
       recherche: '',
+      // BLOC B (22/08/2026) — MODE GROUPE. Liste des noms externes auxquels le
+      // choix fait dans la popup s'appliquera. VIDE = mode unitaire, comportement
+      // d'origine strictement inchangé (un seul nom, celui de `nomExterne`).
+      // Non vide = la popup est ouverte depuis l'en-tête d'un groupe de la vue
+      // regroupée ; `nomExterne` reste le nom PIVOT du groupe, qui sert de base
+      // au scoring et au nom pré-rempli de la nouvelle fiche.
+      // La popup elle-même n'est pas modifiée : mêmes deux voies (identité
+      // stricte / équivalence), même recherche, même création de fiche, mêmes
+      // boutons. Seul le nombre de noms sur lesquels le clic agit change.
+      nomsGroupe: [],
     },
+
+    // =========================================================================
+    // 2.E-ter === ÉTAT UI : ÉCRAN "MATIÈRES NON RÉFÉRENCÉES" (BLOC A) ===
+    // =========================================================================
+    // Distinct de `correspondance` ci-dessus (état de la POPUP, une matière à la
+    // fois) : ici c'est l'état de l'ÉCRAN — ce qui est affiché, dans quel ordre,
+    // par quel lot. Nom volontairement différent au pluriel-préfixe `nonReferencees`
+    // et non `correspondances` : deux clés ne différant que par un "s" final
+    // seraient une source de bug de frappe permanente.
+    //
+    // Contexte de création (audit 22/08/2026) : l'écran listait les 1464 noms
+    // d'un seul bloc, sans recherche, sans filtre, sans tri paramétrable et sans
+    // pagination — seul tri possible, occurrences décroissantes, en dur.
+    //
+    // AUCUN de ces champs ne vit dans `data` : cet écran ne modifie pas les
+    // données (le Bloc A est en lecture seule), donc rien ici ne déclenche
+    // l'autosave ($watch('data') ne voit pas cet objet).
+    nonReferencees: {
+      recherche: '',
+      rechercheDebounced: '',   // débounce 250ms (init()), même mécanique que matieres/formules
+      filtreOccurrences: 'toutes', // 'toutes' | 'multiples' (≥2, 521 noms) | 'uniques' (1, 943 noms)
+      filtreCandidat: 'tous',   // 'tous' | 'avec' | 'sans' — exige l'analyse ci-dessous
+      tri: 'count',             // 'count' | 'nom' | 'nbFormules'
+      triDesc: true,
+      page: 0,
+      taillePage: 50,
+      // Vue regroupée (piste 3) : les noms proches les uns des autres réunis sous
+      // le plus cité d'entre eux. REGROUPEMENT VISUEL, jamais une affirmation
+      // d'identité — cf. _grouperNonReferencees().
+      groupement: false,
+      seuilGroupement: 0.9,     // 0.95 | 0.9 | 0.85, réglable par Romain
+      // Analyse des candidats catalogue (alimente le filtre 'avec'/'sans').
+      // Mesurée sur les 1464 noms : 20,6 s en Node, 36,5 s dans le navigateur —
+      // donc jamais implicite, jamais au rendu. Lancée par un bouton explicite,
+      // par lots, avec progression affichée.
+      analyseFaite: false,
+      analyseEnCours: false,
+      analyseProgression: 0,
+      // BLOC B — noms SÉLECTIONNÉS dans la vue regroupée, par nom.
+      // OPT-IN STRICT (décision Romain 22/08/2026) : rien n'est coché tant que
+      // Romain n'a pas coché. La version précédente cochait tout le groupe par
+      // défaut, en partant du principe que le groupe EST l'hypothèse d'identité
+      // et qu'il suffisait d'en décocher l'intrus — mais un écran de masse qui
+      // s'ouvre avec 16 noms déjà armés fait hésiter avant chaque clic, ce qui
+      // est exactement l'inverse du but. Une action de groupe part donc toujours
+      // de zéro, et son bouton reste inerte tant que rien n'est coché.
+      selectionnes: {},
+    },
+
+    // Résultat de lancerAnalyseCandidats() : Map nom -> { nom, score } | null.
+    // Hors de `nonReferencees` pour la même raison que `_cacheMemo` : c'est un
+    // cache de calcul, pas un état d'interface.
+    _cacheAnalyseCandidats: null,
+    // Taille du catalogue au moment de l'analyse. C'est le SEUL critère de
+    // péremption : un score de correspondance ne dépend que du catalogue comparé.
+    // Lier un nom à une matière existante ne change pas le catalogue et ne périme
+    // donc rien ; créer (ou retirer) une fiche le change et périme tout.
+    // Volontairement pas indexé sur `_versionData` : celui-ci est incrémenté par
+    // `$watch('data')`, dont Alpine diffère l'exécution — mesuré 22/08/2026, un
+    // réalignement posé en `$nextTick` se faisait DOUBLER par le watcher et
+    // déclarait le cache périmé juste après l'avoir mis à jour.
+    _analyseNbMatieres: -1,
+
+    // BLOC B — instantané du DERNIER geste de correspondance (unitaire ou de
+    // groupe), seul état nécessaire à son annulation. `null` = rien à annuler.
+    // Volontairement une seule étape, pas une pile : cf. annulerDerniereCorrespondance().
+    _annulationCorrespondance: null,
+
+    // Idem pour la dernière FUSION D'ALIAS (matière↔matière, Review Panel) —
+    // emplacement distinct : les deux écrans ne doivent pas s'écraser mutuellement
+    // leur annulation. Cf. annulerDerniereFusionAlias().
+    _annulationFusionAlias: null,
 
     // =========================================================================
     // 2.F === ÉTAT UI : IMPORT BATCH ===
@@ -709,9 +794,47 @@ function orgueApp() {
         result = result.filter(f => normaliserTexte(f.nom).includes(q));
       }
 
-      result = this._trierParChamp(result, this.formules.sortBy, this.formules.sortDesc);
+      // Tri "Correspondance" (22/08/2026) — part de ratio d'ingrédients encore non
+      // référencés, calculé et non stocké : ce n'est pas un champ de la formule
+      // (SCHEMA.md §2), _trierParChamp() ne peut donc pas le lire. Traité à part.
+      result = this.formules.sortBy === 'correspondance'
+        ? this._trierParRatioCorrespondance(result, this.formules.sortDesc)
+        : this._trierParChamp(result, this.formules.sortBy, this.formules.sortDesc);
 
       return result;
+    },
+
+    // Part des ingrédients d'un accord/formule qui restent à faire correspondre :
+    // 0 = entièrement référencé, 1 = aucun ingrédient résolu. Un document SANS
+    // ingrédient rend 0 — il n'a rien à faire correspondre, il n'a pas à remonter
+    // en tête d'un tri décroissant comme le ferait un 1 par convention.
+    getRatioCorrespondance(item) {
+      const ingredients = (item && item.ingredients) || [];
+      if (ingredients.length === 0) return 0;
+      return this.getNbIngredientsNonReferences(item) / ingredients.length;
+    },
+
+    // Libellé court affiché sur la carte quand ce tri est actif : le ratio seul
+    // ("60 %") ne dit pas sur combien il porte — 3/5 et 60/100 ne demandent pas
+    // le même travail.
+    getLibelleCorrespondance(item) {
+      const total = ((item && item.ingredients) || []).length;
+      const restants = this.getNbIngredientsNonReferences(item);
+      if (total === 0) return 'aucun ingrédient';
+      return `${restants}/${total} à faire correspondre (${Math.round(100 * restants / total)} %)`;
+    },
+
+    // Tri par ratio décroissant = "les documents les plus incomplets d'abord",
+    // qui est l'usage visé. Départage à ratio égal par le NOMBRE ABSOLU
+    // d'ingrédients restants (2/4 passe devant 1/2, même ratio mais deux fois
+    // plus de travail réel), puis par nom pour un ordre stable d'un rendu à l'autre.
+    _trierParRatioCorrespondance(liste, desc) {
+      return liste.sort((a, b) => {
+        const comparaison = (this.getRatioCorrespondance(a) - this.getRatioCorrespondance(b))
+          || (this.getNbIngredientsNonReferences(a) - this.getNbIngredientsNonReferences(b))
+          || normaliserTexte(b.nom).localeCompare(normaliserTexte(a.nom), 'fr');
+        return desc ? -comparaison : comparaison;
+      });
     },
 
     // Candidats alias filtrés par statut (par défaut : en attente de revue)
@@ -746,12 +869,28 @@ function orgueApp() {
     // Signature INCHANGÉE : 86 appelants (app.js/school.js/index.html) à 0 modifier.
     // L'index couvre TOUTES les matières (actives + archivées comme alias), même
     // périmètre que l'ancien `.find()` — aucun filtre de statut n'est introduit.
+    // BLOC B (22/08/2026) — REPLI SUR LECTURE DIRECTE EN CAS D'ABSENCE DE L'INDEX.
+    // Bug trouvé et MESURÉ pendant le Bloc B, antérieur à celui-ci : `_versionData`
+    // n'est incrémenté que par `$watch('data')`, dont Alpine diffère l'exécution.
+    // Entre un `push()` dans `data.matieres_premieres` et le tick suivant, l'index
+    // mémoïsé est donc PÉRIMÉ SANS LE SAVOIR — il porte encore l'ancienne version.
+    // Mesure en console sur l'app réelle : après push synchrone, _versionData reste
+    // à 4, `getMatiereById(nouvelId)` renvoie `undefined`, et ce n'est qu'au tick
+    // suivant (version 6) que la matière est trouvée.
+    // Conséquence réelle : `creerFicheEtCorrespondre()` (PHASE 6.2.3) crée la fiche
+    // puis appelle immédiatement `choisirCorrespondance()`, dont la première ligne
+    // est `getMatiereById(...)` suivie d'un `if (!matiere) return;` — la fiche était
+    // donc créée SANS ÊTRE LIÉE, en mode unitaire comme en mode groupe, depuis la
+    // mémoïsation de PHASE 8.10 (G.5).
+    // Le repli consulte la source de vérité quand l'index ne trouve rien : il ne
+    // peut donc jamais rendre MOINS que l'ancien `.find()` d'avant 8.10, et le coût
+    // (parcours de 70 matières) n'est payé que sur un échec d'index.
     getMatiereById(id) {
       const index = this._memoParVersion(
         'indexMatieres',
         () => new Map(this.data.matieres_premieres.map(m => [m.id, m]))
       );
-      return index.get(id);
+      return index.get(id) || this.data.matieres_premieres.find(m => m.id === id);
     },
 
     // PHASE 1.4 — remplace l'accès non gardé `getMatiereById(...).cout_par_gramme.toFixed(4)`
@@ -1554,16 +1693,43 @@ function orgueApp() {
     // canonique). Remappe toutes les références (ingredients) de B vers A dans accords ET
     // formules, puis marque B comme status='archived_alias' (jamais de suppression physique
     // — l'historique reste consultable via getMatieresByStatus('archived_alias')).
+    // BLOC B bis (22/08/2026) — INSTANTANÉ D'ANNULATION, même mécanique que celle
+    // des correspondances de noms externes (cf. annulerDerniereCorrespondance) :
+    // une fusion touche N ingrédients dispersés dans la bibliothèque + une fiche
+    // matière, et rien ne permettait de revenir en arrière autrement qu'à la main,
+    // fiche par fiche. Posé ICI et non dans confirmerAlias() pour couvrir aussi
+    // l'autre appelant réel (matiereFusion1, fusion manuelle depuis la fiche).
     archiverMatiereAlias(matiereAId, matiereBId) {
       if (!matiereAId || !matiereBId || matiereAId === matiereBId) return;
       const a = this.getMatiereById(matiereAId);
       const b = this.getMatiereById(matiereBId);
       if (!a || !b) return;
 
+      const instantane = {
+        ingredients: [],
+        matiereB: {
+          ref: b,
+          status: b.status,
+          alias_of_id: b.alias_of_id,
+          alias_of_nom: b.alias_of_nom,
+          merged_date: b.merged_date,
+          modifie_le: b.modifie_le,
+        },
+        candidatId: null,
+        statutCandidatAvant: null,
+        libelle: `"${b.nom}" fusionnée dans "${a.nom}"`,
+      };
+
       let ingredientsRemappes = 0;
       [...this.data.accords, ...this.data.formules].forEach(f => {
         (f.ingredients || []).forEach(ing => {
           if (ing.matiere_id === matiereBId) {
+            instantane.ingredients.push({
+              ing,
+              matiere_id: ing.matiere_id,
+              is_alias: ing.is_alias,
+              alias_reason: ing.alias_reason,
+            });
             ing.matiere_id = matiereAId;
             ing.is_alias = true;
             ing.alias_reason = ing.alias_reason && ing.alias_reason !== 'none' ? ing.alias_reason : 'confirmed_alias';
@@ -1577,6 +1743,10 @@ function orgueApp() {
       b.alias_of_nom = a.nom;
       b.merged_date = dateISOMaintenant();
       b.modifie_le = dateISOMaintenant();
+
+      instantane.occurrences = ingredientsRemappes;
+      this._annulationFusionAlias = instantane;
+      this.aliasReview.dernierGeste = `Fusion : ${instantane.libelle} — ${ingredientsRemappes} ingrédient(s) remappé(s).`;
 
       this.hasUnsavedChanges = true;
       console.log(`✅ Fusion : "${b.nom}" archivée comme alias de "${a.nom}" — ${ingredientsRemappes} ingrédient(s) remappé(s), matière conservée archivée (pas supprimée).`);
@@ -2178,8 +2348,64 @@ function orgueApp() {
     // (remap des références + statut archived_alias, voir archiverMatiereAlias),
     // puis marque le candidat comme 'confirmed'.
     confirmerAlias(candidateId, matiereAId, matiereBId) {
+      const candidat = this.data.alias_candidates.find(c => c.id === candidateId);
+      const statutAvant = candidat ? candidat.status : null;
       this.archiverMatiereAlias(matiereAId, matiereBId);
       this.updateAliasCandidateStatus(candidateId, 'confirmed');
+      // Le passage du candidat en 'confirmed' fait partie du même geste que la
+      // fusion : il doit se défaire avec elle, sinon annuler rendrait les deux
+      // matières actives tout en laissant le candidat marqué traité — il ne
+      // reviendrait jamais dans le panneau de revue.
+      if (this._annulationFusionAlias) {
+        this._annulationFusionAlias.candidatId = candidateId;
+        this._annulationFusionAlias.statutCandidatAvant = statutAvant;
+      }
+    },
+
+    // -------------------------------------------------------------------------
+    // ANNULATION DE LA DERNIÈRE FUSION D'ALIAS
+    // -------------------------------------------------------------------------
+    // Duplication assumée de la mécanique des correspondances (une seule étape,
+    // instantané par référence d'objet) — emplacement séparé (`_annulationFusionAlias`
+    // vs `_annulationCorrespondance`) pour que les deux gestes, qui vivent sur deux
+    // écrans différents, ne s'écrasent pas l'un l'autre.
+    peutAnnulerFusionAlias() {
+      return !!this._annulationFusionAlias;
+    },
+
+    annulerDerniereFusionAlias() {
+      const instantane = this._annulationFusionAlias;
+      if (!instantane) return;
+
+      instantane.ingredients.forEach((entree) => {
+        entree.ing.matiere_id = entree.matiere_id;
+        entree.ing.is_alias = entree.is_alias;
+        entree.ing.alias_reason = entree.alias_reason;
+      });
+
+      const b = instantane.matiereB;
+      b.ref.status = b.status;
+      b.ref.alias_of_id = b.alias_of_id;
+      b.ref.alias_of_nom = b.alias_of_nom;
+      b.ref.merged_date = b.merged_date;
+      b.ref.modifie_le = b.modifie_le;
+
+      if (instantane.candidatId && instantane.statutCandidatAvant) {
+        const candidat = this.data.alias_candidates.find(c => c.id === instantane.candidatId);
+        if (candidat) {
+          candidat.status = instantane.statutCandidatAvant;
+          candidat.confirmed_at = null;
+        }
+      }
+
+      this._annulationFusionAlias = null;
+      // Le catalogue change (une matière redevient active) : les scores de
+      // l'analyse des candidats ne valent plus.
+      this._cacheAnalyseCandidats = null;
+      this._analyseNbMatieres = -1;
+      this.nonReferencees.analyseFaite = false;
+      this.hasUnsavedChanges = true;
+      this.aliasReview.dernierGeste = `Annulé — ${instantane.libelle.replace(' fusionnée dans ', ' rendue active, séparée de ')} (${instantane.occurrences} ingrédient(s) rétabli(s)).`;
     },
 
     // Rejette un candidat alias (faux positif) : conserve les deux matières
@@ -2472,6 +2698,321 @@ function orgueApp() {
       return this.getMatieresNonReferenceesAgregees().length;
     },
 
+    // -------------------------------------------------------------------------
+    // BLOC A — RECHERCHE / FILTRES / TRI / LOTS / REGROUPEMENT (lecture seule)
+    // -------------------------------------------------------------------------
+    // Aucune de ces fonctions n'écrit dans `data`. Elles ne font que choisir ce
+    // qui est montré, à partir de la liste déjà produite par
+    // getMatieresNonReferenceesAgregees() (mémoïsée par version de données).
+
+    // Liste effectivement retenue par les filtres + le tri courants, AVANT
+    // découpage en lots. Les 3 filtres se cumulent (ET), comme la ligne de
+    // filtres des écrans Matières/Formules.
+    // Coût mesuré : filtre + tri sur 1464 entrées, sous la milliseconde — sauf
+    // le filtre 'avec'/'sans' candidat, qui ne lit JAMAIS le moteur de scoring
+    // ici mais uniquement le cache d'analyse (sinon : 20,6 s à chaque frappe).
+    nonReferenceesFiltrees() {
+      const etat = this.nonReferencees;
+      const q = normaliserTexte(etat.rechercheDebounced || '');
+      const analyse = this._analyseCandidatsValide();
+
+      const retenues = this.getMatieresNonReferenceesAgregees().filter((e) => {
+        if (q && !normaliserTexte(e.nom).includes(q)) return false;
+        if (etat.filtreOccurrences === 'multiples' && e.count < 2) return false;
+        if (etat.filtreOccurrences === 'uniques' && e.count !== 1) return false;
+        if (etat.filtreCandidat !== 'tous') {
+          if (!analyse) return true; // analyse non lancée : le filtre ne peut rien affirmer
+          const candidat = analyse.get(e.nom) || null;
+          if (etat.filtreCandidat === 'avec' && !candidat) return false;
+          if (etat.filtreCandidat === 'sans' && candidat) return false;
+        }
+        return true;
+      });
+
+      const sens = etat.triDesc ? -1 : 1;
+      return retenues.sort((a, b) => {
+        if (etat.tri === 'nom') return sens * a.nom.localeCompare(b.nom);
+        const cle = etat.tri === 'nbFormules' ? 'nbFormules' : 'count';
+        // Départage par nom à valeur égale : sans lui, deux noms à 1 occurrence
+        // changeraient d'ordre d'un rendu à l'autre (tri non stable perçu).
+        return sens * (a[cle] - b[cle]) || a.nom.localeCompare(b.nom);
+      });
+    },
+
+    // Éléments à paginer : des NOMS en vue à plat, des GROUPES en vue regroupée.
+    // Une seule mécanique de lots pour les deux vues — sans quoi la vue groupée
+    // rendrait ses ~1000 groupes d'un bloc, exactement le défaut qu'on corrige.
+    nonReferenceesElementsCourants() {
+      return this.nonReferencees.groupement ? this.nonReferenceesGroupes() : this.nonReferenceesFiltrees();
+    },
+
+    // Lot courant (pagination). `page` est bornée ici plutôt qu'à chaque endroit
+    // qui la modifie : un filtre qui réduit la liste peut laisser `page` au-delà
+    // du dernier lot, ce qui afficherait un écran vide sans explication.
+    nonReferenceesLot() {
+      const etat = this.nonReferencees;
+      const elements = this.nonReferenceesElementsCourants();
+      const debut = Math.min(etat.page, Math.max(0, Math.ceil(elements.length / etat.taillePage) - 1)) * etat.taillePage;
+      return elements.slice(debut, debut + etat.taillePage);
+    },
+
+    nonReferenceesNbLots() {
+      return Math.max(1, Math.ceil(this.nonReferenceesElementsCourants().length / this.nonReferencees.taillePage));
+    },
+
+    nonReferenceesPageCourante() {
+      return Math.min(this.nonReferencees.page, this.nonReferenceesNbLots() - 1);
+    },
+
+    nonReferenceesChangerLot(delta) {
+      this.nonReferencees.page = Math.max(0, Math.min(this.nonReferenceesPageCourante() + delta, this.nonReferenceesNbLots() - 1));
+    },
+
+    // Tout changement de filtre/tri/taille de lot ramène au premier lot : rester
+    // au lot 12 d'une liste qui vient d'en perdre 10 n'a aucun sens.
+    nonReferenceesReinitialiserLot() {
+      this.nonReferencees.page = 0;
+    },
+
+    // Occurrences totales de la sélection courante — le compteur qui compte
+    // vraiment : 1 nom cité 33 fois pèse plus que 30 noms cités 1 fois.
+    nonReferenceesOccurrencesAffichees() {
+      return this.nonReferenceesFiltrees().reduce((total, e) => total + e.count, 0);
+    },
+
+    // -------------------------------------------------------------------------
+    // Analyse des candidats catalogue (alimente le filtre 'avec'/'sans')
+    // -------------------------------------------------------------------------
+    // Le cache vaut tant que le CATALOGUE n'a pas changé (cf. _analyseNbMatieres).
+    // Couvre aussi les changements venus d'ailleurs (import batch, éditeur JSON,
+    // rechargement serveur) : ils modifient tous le nombre de matières.
+    _analyseCandidatsValide() {
+      if (!this._cacheAnalyseCandidats) return null;
+      if (this._analyseNbMatieres !== this.data.matieres_premieres.length) return null;
+      return this._cacheAnalyseCandidats;
+    },
+
+    // Vrai quand une analyse a été faite ET qu'elle porte encore sur les données
+    // courantes. L'UI s'en sert pour dire explicitement que le filtre candidat
+    // est indisponible, plutôt que de le laisser répondre "tout" en silence.
+    nonReferenceesAnalyseUtilisable() {
+      return !!this._analyseCandidatsValide();
+    },
+
+    // Meilleur candidat connu pour un nom, ou null. Ne calcule RIEN : lit le
+    // cache. Renvoie null tant que l'analyse n'a pas été lancée.
+    nonReferenceesCandidat(nom) {
+      const analyse = this._analyseCandidatsValide();
+      return analyse ? (analyse.get(nom) || null) : null;
+    },
+
+    // Passe complète du moteur de scoring sur les 1464 noms.
+    // DÉCOUPÉE EN LOTS DE 25 avec rendu de la main entre chaque (setTimeout 0) :
+    // mesurée à 36,5 s en une traite (navigateur), elle gèlerait l'interface
+    // sans le moindre signe de vie. Le compteur de progression est la
+    // contrepartie honnête d'un calcul aussi long.
+    // Aucune écriture de données : le résultat ne sert qu'à filtrer l'affichage.
+    lancerAnalyseCandidats() {
+      if (this.nonReferencees.analyseEnCours) return;
+      const entrees = this.getMatieresNonReferenceesAgregees();
+      const actives = this.getMatieresByStatus('active');
+      const versionAuLancement = this._versionData;
+      const resultat = new Map();
+      let i = 0;
+
+      this.nonReferencees.analyseEnCours = true;
+      this.nonReferencees.analyseProgression = 0;
+
+      const traiterLot = () => {
+        // Les données ont bougé pendant l'analyse (correspondance validée dans
+        // un autre onglet de l'app, import...) : le résultat partiel porterait
+        // sur un état qui n'existe plus. On abandonne plutôt que de publier faux.
+        if (versionAuLancement !== this._versionData) {
+          this.nonReferencees.analyseEnCours = false;
+          this.nonReferencees.analyseProgression = 0;
+          return;
+        }
+        const fin = Math.min(i + 25, entrees.length);
+        for (; i < fin; i++) {
+          const meilleurs = this._trouverMeilleursCandidatsExterne(entrees[i].nom, actives, 1)
+            .filter(c => c.score > 0.15);
+          resultat.set(entrees[i].nom, meilleurs.length
+            ? { nom: meilleurs[0].matiere.nom, score: meilleurs[0].score }
+            : null);
+        }
+        this.nonReferencees.analyseProgression = entrees.length
+          ? Math.round((100 * i) / entrees.length)
+          : 100;
+        if (i < entrees.length) {
+          setTimeout(traiterLot, 0);
+          return;
+        }
+        this._cacheAnalyseCandidats = resultat;
+        this._analyseNbMatieres = this.data.matieres_premieres.length;
+        this.nonReferencees.analyseFaite = true;
+        this.nonReferencees.analyseEnCours = false;
+      };
+
+      setTimeout(traiterLot, 0);
+    },
+
+    // -------------------------------------------------------------------------
+    // Regroupement des noms externes entre eux (piste 3)
+    // -------------------------------------------------------------------------
+    // Ce que ça fait, exactement : réunir sous le nom LE PLUS CITÉ tous les noms
+    // qui lui ressemblent à `seuil` ou plus, au sens de _scoreMatchExterne — le
+    // même moteur que la popup, mais appliqué nom externe ↔ nom externe alors
+    // qu'il ne servait jusqu'ici qu'à comparer un nom externe au CATALOGUE.
+    //
+    // CE QUE ÇA N'EST PAS : une affirmation d'identité. Le corpus contient des
+    // molécules distinctes à noms très proches ("Ethyl Salicylate" /
+    // "Methyl Salicylate"), qui se retrouvent dans le même groupe. Le regroupement
+    // sert à VOIR ensemble ce qui se ressemble ; chaque nom garde son bouton
+    // "Faire correspondre" individuel, et rien n'est appliqué en masse ici.
+    //
+    // POURQUOI PIVOT GREEDY ET PAS UNION-FIND (mesuré, 22/08/2026) : avec une
+    // fusion transitive (A~B, B~C ⇒ A,B,C ensemble), le seuil 0.85 produisait un
+    // groupe unique de 127 noms — de proche en proche, tout finit par se toucher.
+    // Le rattachement à un pivot ne chaîne pas : chaque nom est comparé au pivot
+    // lui-même, jamais à un membre du groupe. Plus gros groupe : 16 au lieu de 127.
+    // Rendement mesuré sur les 1464 noms : 0.95 → 131 groupes / 345 noms ;
+    // 0.90 → 175 groupes / 499 noms / 1265 occurrences ; 0.85 → 281 groupes /
+    // 961 noms / 2398 occurrences. Durée : ~50-150 ms (pas de gel, pas de lots).
+    //
+    // Le pré-filtrage par token partagé (index inversé) évite les 1464² = 1,07 M
+    // comparaisons : 3599 comparaisons réelles au seuil 0.90.
+    _grouperNonReferencees(entrees, seuil) {
+      const motsGeneriques = this._MOTS_GENERIQUES_EXTERNE;
+      const tokensDe = entrees.map(e => tokenizerMots(this._nettoyerNomExterneMatching(e.nom))
+        .filter(t => t.length > 2 && !motsGeneriques.has(t)));
+
+      const index = new Map();
+      tokensDe.forEach((tokens, i) => new Set(tokens).forEach((t) => {
+        if (!index.has(t)) index.set(t, []);
+        index.get(t).push(i);
+      }));
+
+      // Ordre de choix des pivots : occurrences décroissantes. Le nom le plus
+      // cité devient le représentant du groupe — c'est aussi celui par lequel
+      // Romain a le plus intérêt à commencer.
+      const ordre = entrees.map((_, i) => i).sort((a, b) => entrees[b].count - entrees[a].count);
+      const pivotDe = new Array(entrees.length).fill(-1);
+
+      ordre.forEach((i) => {
+        if (pivotDe[i] !== -1) return;
+        pivotDe[i] = i;
+        const voisins = new Set();
+        new Set(tokensDe[i]).forEach(t => (index.get(t) || []).forEach((j) => {
+          if (pivotDe[j] === -1) voisins.add(j);
+        }));
+        voisins.forEach((j) => {
+          if (this._scoreMatchExterne(entrees[i].nom, entrees[j].nom) >= seuil) pivotDe[j] = i;
+        });
+      });
+
+      const parPivot = new Map();
+      entrees.forEach((e, i) => {
+        const p = pivotDe[i];
+        if (!parPivot.has(p)) parPivot.set(p, []);
+        parPivot.get(p).push(e);
+      });
+
+      // Un groupe = au moins 2 noms. Les noms restés seuls sont rendus tels
+      // quels, dans un groupe d'un seul membre : ils doivent rester visibles et
+      // traitables, la vue groupée n'est pas un filtre.
+      return [...parPivot.entries()]
+        .map(([pivot, membres]) => ({
+          pivot: entrees[pivot].nom,
+          membres,
+          nbNoms: membres.length,
+          occurrences: membres.reduce((total, e) => total + e.count, 0),
+        }))
+        .sort((a, b) => (b.nbNoms - a.nbNoms) || (b.occurrences - a.occurrences));
+    },
+
+    // Vue groupée de la sélection courante (filtres + recherche déjà appliqués).
+    // Mémoïsée par version de données + seuil + signature des filtres : le calcul
+    // est court (~100 ms) mais il serait relancé à CHAQUE rendu Alpine sans ça.
+    nonReferenceesGroupes() {
+      const etat = this.nonReferencees;
+      const liste = this.nonReferenceesFiltrees();
+      const cle = `groupesNonRef:${etat.seuilGroupement}:${etat.rechercheDebounced}:${etat.filtreOccurrences}:${etat.filtreCandidat}:${liste.length}`;
+      return this._memoParVersion(cle, () => this._grouperNonReferencees(liste, etat.seuilGroupement));
+    },
+
+    // -------------------------------------------------------------------------
+    // BLOC B — SÉLECTION DANS UN GROUPE
+    // -------------------------------------------------------------------------
+    // Rien n'est sélectionné tant que Romain n'a pas coché (cf. `selectionnes`).
+    // Le regroupement est une ressemblance de noms et PAS une preuve d'identité
+    // (_grouperNonReferencees) : cocher un par un EST la validation humaine —
+    // c'est ce qui laisse "Ylang-Ylang Absolute" hors d'un groupe d'Extra, ou
+    // "Ethyl Salicylate" hors d'un groupe de salicylates.
+    nonReferenceesEstSelectionne(nom) {
+      return !!this.nonReferencees.selectionnes[nom];
+    },
+
+    nonReferenceesBasculerSelection(nom) {
+      if (this.nonReferencees.selectionnes[nom]) {
+        delete this.nonReferencees.selectionnes[nom];
+      } else {
+        this.nonReferencees.selectionnes[nom] = true;
+      }
+    },
+
+    // Défensif sur `membres` : ce getter est appelé depuis des expressions Alpine
+    // rendues à chaque frame, et un objet sans `membres` (vue à plat) ne doit pas
+    // faire tomber tout le rendu de l'écran.
+    nonReferenceesMembresSelectionnes(groupe) {
+      const membres = (groupe && groupe.membres) || [];
+      return membres.filter(e => this.nonReferenceesEstSelectionne(e.nom));
+    },
+
+    // Tout cocher / tout décocher au niveau d'un groupe : raccourci pour le cas
+    // où Romain juge le groupe entièrement homogène, sans annuler l'opt-in — le
+    // geste reste un clic délibéré, et un second clic remet tout à zéro.
+    nonReferenceesBasculerGroupe(groupe) {
+      const tousSelectionnes = this.nonReferenceesMembresSelectionnes(groupe).length === groupe.membres.length;
+      groupe.membres.forEach((e) => {
+        if (tousSelectionnes) delete this.nonReferencees.selectionnes[e.nom];
+        else this.nonReferencees.selectionnes[e.nom] = true;
+      });
+    },
+
+    // Vidée après un geste appliqué : les noms traités disparaissent de la liste,
+    // et laisser une sélection résiduelle sur un écran qui vient de changer est
+    // le meilleur moyen d'armer par erreur le geste suivant.
+    nonReferenceesViderSelection() {
+      this.nonReferencees.selectionnes = {};
+    },
+
+    // Ouvre LA MÊME popup que le clic unitaire, mais armée sur les noms
+    // sélectionnés du groupe. Le pivot (nom le plus cité, déjà le représentant
+    // du groupe) sert de base au scoring et de nom pré-rempli pour une nouvelle
+    // fiche — s'il a été décoché, on prend le plus cité des noms restants.
+    ouvrirPopupCorrespondanceGroupe(groupe) {
+      const selectionnes = this.nonReferenceesMembresSelectionnes(groupe);
+      if (selectionnes.length === 0) return;
+      const pivot = this.nonReferenceesEstSelectionne(groupe.pivot)
+        ? groupe.pivot
+        : selectionnes[0].nom;
+      this.ouvrirPopupCorrespondance(pivot);
+      this.correspondance.nomsGroupe = selectionnes.map(e => e.nom);
+    },
+
+    // Compteurs affichés au-dessus de la vue groupée — seuls les groupes de 2+
+    // noms comptent comme "regroupement" (un nom seul n'a été regroupé avec rien).
+    nonReferenceesResumeGroupes() {
+      const groupes = this.nonReferenceesGroupes();
+      const reels = groupes.filter(g => g.nbNoms > 1);
+      return {
+        groupes: reels.length,
+        noms: reels.reduce((total, g) => total + g.nbNoms, 0),
+        occurrences: reels.reduce((total, g) => total + g.occurrences, 0),
+        isoles: groupes.length - reels.length,
+      };
+    },
+
     _calculerMatieresNonReferenceesAgregees() {
       const map = new Map(); // clé normalisée -> { nom, count, formules: Set<nom> }
       [...this.data.accords, ...this.data.formules].forEach((f) => {
@@ -2560,6 +3101,10 @@ function orgueApp() {
       this.correspondance.nouvelleFicheNom = nomExterne;
       this.correspondance.dernierResultat = null;
       this.correspondance.recherche = '';
+      // BLOC B — retour au mode unitaire par défaut. ouvrirPopupCorrespondanceGroupe()
+      // repose `nomsGroupe` APRÈS cet appel : toute ouverture non explicitement
+      // groupée reste strictement le comportement d'origine.
+      this.correspondance.nomsGroupe = [];
 
       const actives = this.getMatieresByStatus('active');
       this.correspondance.candidats = this._trouverMeilleursCandidatsExterne(nomExterne, actives, 5)
@@ -2693,37 +3238,88 @@ function orgueApp() {
     // "equivalence" (substitution — résolution fonctionnelle, nom d'origine
     // conservé en trace italique). Défaut "exacte" pour rester compatible avec
     // l'appel historique (avant PHASE 6.2.4) à un seul argument.
+    // BLOC B (22/08/2026) — ÉTENDUE À N NOMS. La fonction traitait le seul
+    // `correspondance.nomExterne` ; elle traite désormais tous les noms de
+    // `correspondance.nomsGroupe` quand la popup a été ouverte depuis l'en-tête
+    // d'un groupe. Mode unitaire (`nomsGroupe` vide) : 1 nom, exactement comme
+    // avant — même écriture, même trace, même message.
+    // Ce qui n'a PAS changé : la popup, ses deux voies, sa recherche, ses
+    // boutons, et le fait que rien ne s'applique sans clic explicite.
     choisirCorrespondance(matiereId, score, typeLien = 'exacte') {
       const matiere = this.getMatiereById(matiereId);
       if (!matiere) return;
 
-      const nomExterne = this.correspondance.nomExterne;
-      const ingredients = this._ingredientsNonResolusParNom(nomExterne);
-      ingredients.forEach((ing) => {
-        ing.matiere_id = matiereId;
-        ing.is_alias = true;
-        ing.alias_reason = 'confirmed_alias';
+      const noms = this._nomsCorrespondanceCibles();
+      const typeLienFinal = typeLien === 'equivalence' ? 'equivalence' : 'exacte';
+      // Instantané d'annulation : les objets `ingredient` n'ayant pas
+      // d'identifiant (SCHEMA.md §2), on garde la RÉFÉRENCE de chacun avec ses 3
+      // champs d'avant. C'est ce qui rend l'annulation exacte plutôt
+      // qu'approximative — cf. annulerDerniereCorrespondance().
+      const instantane = { ingredients: [], candidatIds: [], matiereCreeeId: null, noms };
+      let occurrences = 0;
+
+      noms.forEach((nom) => {
+        const ingredients = this._ingredientsNonResolusParNom(nom);
+        ingredients.forEach((ing) => {
+          instantane.ingredients.push({
+            ing,
+            matiere_id: ing.matiere_id,
+            is_alias: ing.is_alias,
+            alias_reason: ing.alias_reason,
+          });
+          ing.matiere_id = matiereId;
+          ing.is_alias = true;
+          ing.alias_reason = 'confirmed_alias';
+        });
+        occurrences += ingredients.length;
+
+        // 1 alias_candidate PAR NOM, jamais 1 pour le groupe : c'est la trace de
+        // "ce nom externe précis désigne cette matière", et c'est elle que
+        // _trouverAliasCandidatPourIngredient() relit ingrédient par ingrédient
+        // pour afficher exacte/équivalence. Un enregistrement groupé casserait
+        // cette relecture.
+        const candidatId = genererUUID();
+        instantane.candidatIds.push(candidatId);
+        this.data.alias_candidates.push({
+          id: candidatId,
+          matiere_a_id: null,
+          matiere_a_nom: nom,
+          matiere_b_id: matiereId,
+          matiere_b_nom: matiere.nom,
+          // Le score n'est calculé que pour le nom pivot : les autres noms du
+          // groupe sont liés sur décision humaine, pas sur une mesure. Leur
+          // attribuer le score du pivot serait une donnée inventée.
+          score_similitude: (nom === this.correspondance.nomExterne && typeof score === 'number')
+            ? Math.round(score * 100) / 100
+            : null,
+          raison: noms.length > 1 ? 'groupe_valide_manuellement' : 'levenshtein',
+          status: 'confirmed',
+          created_at: dateISOMaintenant(),
+          confirmed_at: dateISOMaintenant(),
+          confirmed_by: null,
+          type_lien: typeLienFinal,
+        });
       });
 
-      this.data.alias_candidates.push({
-        id: genererUUID(),
-        matiere_a_id: null,
-        matiere_a_nom: nomExterne,
-        matiere_b_id: matiereId,
-        matiere_b_nom: matiere.nom,
-        score_similitude: typeof score === 'number' ? Math.round(score * 100) / 100 : null,
-        raison: 'levenshtein',
-        status: 'confirmed',
-        created_at: dateISOMaintenant(),
-        confirmed_at: dateISOMaintenant(),
-        confirmed_by: null,
-        type_lien: typeLien === 'equivalence' ? 'equivalence' : 'exacte',
-      });
+      this._enregistrerAnnulationCorrespondance(instantane);
+      this._rafraichirAnalyseApresCorrespondance(noms, false);
+      this.nonReferenceesViderSelection();
 
       this.hasUnsavedChanges = true;
-      const libelle = typeLien === 'equivalence' ? 'Équivalence' : 'Correspondance';
-      this.correspondance.dernierResultat = `${libelle} : "${nomExterne}" → "${matiere.nom}" (${ingredients.length} occurrence(s) mise(s) à jour).`;
+      const libelle = typeLienFinal === 'equivalence' ? 'Équivalence' : 'Correspondance';
+      this.correspondance.dernierResultat = noms.length > 1
+        ? `${libelle} : ${noms.length} noms → "${matiere.nom}" (${occurrences} occurrence(s) mise(s) à jour).`
+        : `${libelle} : "${noms[0]}" → "${matiere.nom}" (${occurrences} occurrence(s) mise(s) à jour).`;
       this.correspondance.showPopup = false;
+    },
+
+    // Noms sur lesquels le clic courant agit : le groupe s'il y en a un, sinon
+    // le seul nom externe de la popup. Point unique de décision, pour que
+    // choisirCorrespondance() et creerFicheEtCorrespondre() ne puissent pas
+    // diverger sur ce qu'est "la cible".
+    _nomsCorrespondanceCibles() {
+      const groupe = this.correspondance.nomsGroupe || [];
+      return groupe.length > 0 ? [...groupe] : [this.correspondance.nomExterne];
     },
 
     // Crée une nouvelle fiche matière minimale à partir du nom externe (le squelette
@@ -2768,6 +3364,88 @@ function orgueApp() {
       };
       this.data.matieres_premieres.push(nouvelleMatiere);
       this.choisirCorrespondance(nouvelleMatiere.id, null, 'exacte');
+
+      // BLOC B — la fiche créée fait partie de ce qu'il faut défaire. Rattachée
+      // à l'instantané que choisirCorrespondance() vient d'enregistrer, plutôt
+      // qu'à un second instantané : les deux écritures forment UN seul geste
+      // ("créer et lier"), elles doivent s'annuler ensemble.
+      // Une fiche créée = le catalogue a changé = tous les scores peuvent
+      // bouger : l'analyse des candidats est invalidée en entier ici, alors
+      // qu'un simple rattachement se contente de retirer les noms traités.
+      if (this._annulationCorrespondance) {
+        this._annulationCorrespondance.matiereCreeeId = nouvelleMatiere.id;
+      }
+      this._rafraichirAnalyseApresCorrespondance([], true);
+    },
+
+    // -------------------------------------------------------------------------
+    // BLOC B — ANNULATION DU DERNIER GESTE DE CORRESPONDANCE
+    // -------------------------------------------------------------------------
+    // Une seule étape, volontairement : elle couvre le risque réel — un geste de
+    // masse validé trop vite — sans ouvrir un chantier d'historique général sur
+    // toute l'application. Elle s'applique aussi bien au geste unitaire qu'au
+    // geste de groupe, puisque les deux passent par choisirCorrespondance().
+    _enregistrerAnnulationCorrespondance(instantane) {
+      this._annulationCorrespondance = instantane;
+    },
+
+    peutAnnulerCorrespondance() {
+      return !!this._annulationCorrespondance;
+    },
+
+    // Rend son état d'avant à chaque ingrédient touché (par référence d'objet :
+    // ce sont les mêmes objets, jamais des copies), retire les alias_candidates
+    // créés, et supprime la fiche si le geste annulé était un "créer et lier".
+    // La fiche n'est retirée QUE si rien d'autre ne la référence entre-temps —
+    // sinon on casserait des liens qui ne font pas partie du geste annulé.
+    annulerDerniereCorrespondance() {
+      const instantane = this._annulationCorrespondance;
+      if (!instantane) return;
+
+      instantane.ingredients.forEach((entree) => {
+        entree.ing.matiere_id = entree.matiere_id;
+        entree.ing.is_alias = entree.is_alias;
+        entree.ing.alias_reason = entree.alias_reason;
+      });
+
+      const aRetirer = new Set(instantane.candidatIds);
+      this.data.alias_candidates = this.data.alias_candidates.filter(c => !aRetirer.has(c.id));
+
+      if (instantane.matiereCreeeId) {
+        const references = this._compterReferencesMatiere(instantane.matiereCreeeId);
+        if (references.ingredients === 0) {
+          const idx = this.data.matieres_premieres.findIndex(m => m.id === instantane.matiereCreeeId);
+          if (idx >= 0) this.data.matieres_premieres.splice(idx, 1);
+        }
+      }
+
+      this._annulationCorrespondance = null;
+      // L'état d'avant n'est plus décrit par le cache (les noms rendus à la liste
+      // n'y sont plus, et une fiche a pu être retirée du catalogue).
+      this._cacheAnalyseCandidats = null;
+      this._analyseNbMatieres = -1;
+      this.nonReferencees.analyseFaite = false;
+      this.hasUnsavedChanges = true;
+      this.correspondance.dernierResultat = `Annulé — ${instantane.noms.length} nom(s) rendu(s) à l'état non référencé.`;
+    },
+
+    // Le cache d'analyse (36,5 s) était invalidé par TOUTE mutation de `data`,
+    // via `_versionData` : valider une seule correspondance vidait la colonne
+    // "Candidat" des 1463 autres noms. Or lier un nom à une matière EXISTANTE ne
+    // change pas le catalogue, donc ne change aucun des autres scores — il suffit
+    // de retirer les noms traités et de faire suivre la version. Seule la
+    // création d'une fiche (catalogue modifié) impose de tout jeter.
+    _rafraichirAnalyseApresCorrespondance(nomsTraites, ficheCreee) {
+      if (!this._cacheAnalyseCandidats) return;
+      if (ficheCreee) {
+        this._cacheAnalyseCandidats = null;
+        this._analyseNbMatieres = -1;
+        this.nonReferencees.analyseFaite = false;
+        return;
+      }
+      // Le catalogue est inchangé : le cache reste valide de lui-même
+      // (_analyseNbMatieres ne bouge pas), il suffit d'en retirer les noms traités.
+      nomsTraites.forEach(nom => this._cacheAnalyseCandidats.delete(nom));
     },
 
     // =========================================================================
@@ -4453,6 +5131,17 @@ Erreurs: ${rapport.erreurs.length} | Avertissements: ${rapport.warnings.length}
         clearTimeout(this._searchDebounceTimerFormules);
         this._searchDebounceTimerFormules = setTimeout(() => {
           this.formules.searchTextDebounced = valeur;
+        }, 250);
+      });
+      // BLOC A — même mécanique pour l'écran "Matières non référencées" (1464
+      // lignes filtrées à chaque frappe sinon). Le retour au premier lot est fait
+      // ICI plutôt que sur l'input : il doit suivre la valeur RÉELLEMENT appliquée
+      // (débouncée), pas la frappe.
+      this.$watch('nonReferencees.recherche', (valeur) => {
+        clearTimeout(this._searchDebounceTimerNonReferencees);
+        this._searchDebounceTimerNonReferencees = setTimeout(() => {
+          this.nonReferencees.rechercheDebounced = valeur;
+          this.nonReferencees.page = 0;
         }, 250);
       });
 

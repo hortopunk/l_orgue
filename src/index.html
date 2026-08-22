@@ -2412,24 +2412,39 @@
                  (cf. commentaires sur ces labels) — sans cette marge, ils chevauchent le
                  bloc Famille dominante juste au-dessus (mesuré : -5px de recouvrement). -->
             <div class="flex items-center gap-8 pt-6">
-                <!-- Bouton de tri (DESIGN.md 5.4 — zone icône / zone texte, menu absolute) -->
-                <div class="c-ligne-filtre-encadre relative inline-flex items-center border border-ivoire/15 rounded-full overflow-hidden shrink-0" x-data="{ sortMenuOpen: false }">
+                <!-- Bouton de tri (DESIGN.md 5.4 — zone icône / zone texte).
+                     22/08/2026 — LE MENU DÉROULANT EST SUPPRIMÉ ICI, remplacé par une
+                     BASCULE au clic (demande Romain). Raison mesurée : le menu ne s'est
+                     jamais affiché sur cette page. Il s'ouvrait bien (110 px de haut,
+                     positionné sous l'encadré) mais le conteneur porte `overflow: hidden`
+                     pour arrondir la pilule, et découpait donc le déroulant —
+                     `document.elementFromPoint()` à son emplacement renvoyait la page
+                     derrière lui. Cliquer "NOM" ne produisait visiblement rien.
+                     Le clic bascule maintenant Nom <-> Correspondance, et revient à Nom
+                     au second appui. Le tri "Statut", atteignable uniquement par ce menu
+                     invisible, disparaît avec lui — il n'était donc utilisable par
+                     personne ; à réintroduire explicitement s'il redevient utile.
+                     NB : la même structure (et le même découpage) existe sur la page
+                     Matières, non touchée ici. -->
+                <div class="c-ligne-filtre-encadre inline-flex items-center border border-ivoire/15 rounded-full overflow-hidden shrink-0">
                   <button type="button" class="c-ligne-filtre-tri-texte w-[38px] h-[38px] flex items-center justify-center hover:text-ivoire"
                           @click="formules.sortDesc = !formules.sortDesc"
                           :title="formules.sortDesc ? 'Décroissant' : 'Croissant'">
                     <span x-text="formules.sortDesc ? '↓' : '↑'"></span>
                   </button>
+                  <!-- "Correspondance" = part d'ingrédients encore à faire correspondre
+                       (getRatioCorrespondance, app.js). Sert aux DEUX onglets, Accords et
+                       Formules : même état formules.sortBy, même chemin _collectionFiltrée(). -->
+                  <!-- Le sens du tri suit la bascule : passer sur Correspondance met le
+                       plus incomplet EN TÊTE (sinon, `sortDesc` valant false par défaut,
+                       on ouvrait sur les 0 %, c'est-à-dire sur ce qu'il n'y a plus à
+                       faire) ; le retour sur Nom repasse en A→Z. La flèche reste libre de
+                       contredire ce défaut. -->
                   <button type="button" class="c-ligne-filtre-tri-texte px-4 h-[38px] text-xs uppercase tracking-wide border-l border-ivoire/15"
-                          @click="sortMenuOpen = !sortMenuOpen">
-                    <span x-text="{nom:'Nom', statut:'Statut'}[formules.sortBy]"></span>
+                          @click="formules.sortBy = (formules.sortBy === 'correspondance' ? 'nom' : 'correspondance'); formules.sortDesc = (formules.sortBy === 'correspondance')"
+                          :title="formules.sortBy === 'correspondance' ? 'Revenir au tri par nom' : 'Trier par part d\'ingrédients à faire correspondre'">
+                    <span x-text="{nom:'Nom', statut:'Statut', correspondance:'Correspondance'}[formules.sortBy]"></span>
                   </button>
-                  <div x-show="sortMenuOpen" @click.outside="sortMenuOpen = false" x-cloak
-                       class="absolute top-full right-0 mt-1 bg-mauve-clair border border-ivoire/10 rounded-md shadow-lg z-10 min-w-[140px]">
-                    <template x-for="opt in [{v:'nom',l:'Nom'},{v:'statut',l:'Statut'}]" :key="opt.v">
-                      <div class="px-4 py-2 text-sm text-ivoire/80 hover:bg-ivoire/10 cursor-pointer"
-                           @click="formules.sortBy = opt.v; sortMenuOpen = false" x-text="opt.l"></div>
-                    </template>
-                  </div>
                 </div>
 
                 <!-- Switch FORMULES ACCORDS (DESIGN.md 5.1ter/5.6) — déplacé ici (demande Romain,
@@ -2563,7 +2578,7 @@
                            référencées, cf. getNbIngredientsNonReferences() (app.js). -->
                       <span x-show="getNbIngredientsNonReferences(accord) > 0"
                             class="text-xs px-2 py-1 rounded bg-error/20 text-error"
-                            x-text="getNbIngredientsNonReferences(accord) + ' à faire correspondre'"></span>
+                            x-text="formules.sortBy === 'correspondance' ? getLibelleCorrespondance(accord) : getNbIngredientsNonReferences(accord) + ' à faire correspondre'"></span>
                       <!-- Badge conclusion École (1.3.5) — présent uniquement si issu d'une conversion -->
                       <span x-show="accord.conclusion_ecole" class="c-badge-conclusion" :class="'c-badge-conclusion--' + accord.conclusion_ecole" x-text="getLabelConclusion(accord.conclusion_ecole)"></span>
                       <span class="c-badge-status" :class="'c-badge-status--' + (accord.statut === 'validée' ? 'validee' : accord.statut === 'archivée' ? 'archivee' : accord.statut === 'exercice' ? 'exercice' : 'brouillon')" x-text="accord.statut"></span>
@@ -2622,7 +2637,7 @@
                          référencées, cf. getNbIngredientsNonReferences() (app.js). -->
                     <span x-show="getNbIngredientsNonReferences(formule) > 0"
                           class="text-xs px-2 py-1 rounded bg-error/20 text-error"
-                          x-text="getNbIngredientsNonReferences(formule) + ' à faire correspondre'"></span>
+                          x-text="formules.sortBy === 'correspondance' ? getLibelleCorrespondance(formule) : getNbIngredientsNonReferences(formule) + ' à faire correspondre'"></span>
                   </div>
                 </div>
               </template>
@@ -3394,20 +3409,251 @@
             bibliothèque.
           </p>
 
+          <!-- BLOC B (22/08/2026) — COMPTE RENDU DU DERNIER GESTE + ANNULATION.
+               `correspondance.dernierResultat` était écrit par choisirCorrespondance()
+               depuis la PHASE 6.2.3 mais n'était affiché NULLE PART (vérifié : 0
+               occurrence dans index.html avant ce bloc) — une correspondance validée
+               ne produisait aucune confirmation visible. Il porte maintenant aussi
+               l'annulation, seule étape, du dernier geste (unitaire ou de groupe). -->
+          <div x-show="correspondance.dernierResultat" x-cloak
+               class="mb-6 max-w-3xl flex items-center justify-between gap-4 p-3 rounded text-sm"
+               style="background:rgba(76,175,80,0.10); border:1px solid rgba(76,175,80,0.30)">
+            <span class="text-ivoire/90" x-text="correspondance.dernierResultat"></span>
+            <button type="button" class="btn-action-standard shrink-0"
+                    x-show="peutAnnulerCorrespondance()"
+                    @click="annulerDerniereCorrespondance()">Annuler ce geste</button>
+          </div>
+
+          <!-- BLOC A (22/08/2026) — CONTRÔLES : recherche, filtres, tri, lots.
+               Mêmes composants que la ligne de filtres Matières/Formules
+               (.c-ligne-filtre-encadre, toggle pill 30px, .c-input--search--pill--line) —
+               aucun style inventé ici. Lecture seule : rien sur cette ligne n'écrit
+               dans data.json. -->
+          <div class="mb-6 space-y-4 max-w-3xl">
+            <div class="flex items-center gap-4">
+              <!-- Tri paramétrable — il était figé en dur sur les occurrences
+                   décroissantes (_calculerMatieresNonReferenceesAgregees), sans
+                   aucun contrôle. Même composant que le tri Matières/Formules. -->
+              <!-- 22/08/2026 — DÉCOUPAGE DU MENU CORRIGÉ. Le déroulant était posé DANS
+                   l'encadré, qui porte `overflow: hidden` pour arrondir la pilule : il
+                   était donc découpé et invisible (défaut mesuré sur la page Formules,
+                   même structure copiée ici lors du Bloc A). L'encadré arrondi et le
+                   menu sont désormais deux frères dans un parent `relative` sans
+                   overflow — visuel de la pilule intact, menu affiché. -->
+              <div class="relative shrink-0" x-data="{ triMenuOpen: false }">
+                <div class="c-ligne-filtre-encadre inline-flex items-center border border-ivoire/15 rounded-full overflow-hidden">
+                  <button type="button" class="c-ligne-filtre-tri-texte w-[38px] h-[38px] flex items-center justify-center hover:text-ivoire"
+                          @click="nonReferencees.triDesc = !nonReferencees.triDesc; nonReferenceesReinitialiserLot()"
+                          :title="nonReferencees.triDesc ? 'Décroissant' : 'Croissant'">
+                    <span x-text="nonReferencees.triDesc ? '↓' : '↑'"></span>
+                  </button>
+                  <button type="button" class="c-ligne-filtre-tri-texte px-4 h-[38px] text-xs uppercase tracking-wide border-l border-ivoire/15"
+                          @click="triMenuOpen = !triMenuOpen">
+                    <span x-text="{count:'Occurrences', nom:'Nom', nbFormules:'Formules'}[nonReferencees.tri]"></span>
+                  </button>
+                </div>
+                <div x-show="triMenuOpen" @click.outside="triMenuOpen = false" x-cloak
+                     class="absolute top-full left-0 mt-1 bg-mauve-clair border border-ivoire/10 rounded-md shadow-lg z-10 min-w-[140px]">
+                  <template x-for="opt in [{v:'count',l:'Occurrences'},{v:'nom',l:'Nom'},{v:'nbFormules',l:'Formules'}]" :key="opt.v">
+                    <div class="px-4 py-2 text-sm text-ivoire/80 hover:bg-ivoire/10 cursor-pointer"
+                         @click="nonReferencees.tri = opt.v; triMenuOpen = false; nonReferenceesReinitialiserLot()" x-text="opt.l"></div>
+                  </template>
+                </div>
+              </div>
+
+              <!-- Filtre occurrences — mesuré sur les données : 943 noms cités 1
+                   seule fois, 521 cités 2 fois ou plus. Les 521 portent 2324 des
+                   3267 occurrences : c'est par eux qu'on commence. -->
+              <div class="c-ligne-filtre-encadre flex shrink-0 items-center gap-1 rounded-full border border-ivoire/15 p-1">
+                <template x-for="opt in [{v:'toutes',l:'Toutes'},{v:'multiples',l:'≥ 2 occ.'},{v:'uniques',l:'1 occ.'}]" :key="opt.v">
+                  <span class="rounded-full px-4 h-[30px] inline-flex items-center text-xs font-semibold uppercase tracking-[1px] cursor-pointer"
+                        :class="nonReferencees.filtreOccurrences === opt.v ? 'bg-ivoire/15 text-ivoire' : 'text-ivoire/50'"
+                        @click="nonReferencees.filtreOccurrences = opt.v; nonReferenceesReinitialiserLot()"
+                        x-text="opt.l"></span>
+                </template>
+              </div>
+
+              <div class="flex-1 min-w-0">
+                <input type="text" x-model="nonReferencees.recherche"
+                       class="c-input c-input--search c-input--pill c-input--line"
+                       placeholder="Chercher un nom non référencé...">
+              </div>
+            </div>
+
+            <!-- Filtre "candidat catalogue" + regroupement. Les deux reposent sur
+                 le moteur de scoring, mais pas au même coût : le regroupement est
+                 immédiat (~100 ms), le filtre candidat exige une passe complète
+                 mesurée à 20,6 s — d'où le bouton explicite plutôt qu'un calcul
+                 déclenché en silence au premier clic. -->
+            <div class="flex items-center gap-4 flex-wrap">
+              <div class="c-ligne-filtre-encadre flex shrink-0 items-center gap-1 rounded-full border border-ivoire/15 p-1"
+                   :class="{ 'opacity-40': !nonReferenceesAnalyseUtilisable() }">
+                <template x-for="opt in [{v:'tous',l:'Tous'},{v:'avec',l:'Avec candidat'},{v:'sans',l:'Sans candidat'}]" :key="opt.v">
+                  <span class="rounded-full px-4 h-[30px] inline-flex items-center text-xs font-semibold uppercase tracking-[1px]"
+                        :class="[nonReferencees.filtreCandidat === opt.v ? 'bg-ivoire/15 text-ivoire' : 'text-ivoire/50',
+                                 nonReferenceesAnalyseUtilisable() ? 'cursor-pointer' : 'cursor-not-allowed']"
+                        @click="nonReferenceesAnalyseUtilisable() && (nonReferencees.filtreCandidat = opt.v, nonReferenceesReinitialiserLot())"
+                        x-text="opt.l"></span>
+                </template>
+              </div>
+
+              <button type="button" class="btn-action-standard shrink-0"
+                      x-show="!nonReferencees.analyseEnCours"
+                      @click="lancerAnalyseCandidats()"
+                      x-text="nonReferenceesAnalyseUtilisable() ? 'Relancer l\'analyse' : 'Analyser les candidats (~35 s)'"></button>
+              <span x-show="nonReferencees.analyseEnCours" x-cloak class="text-xs text-ivoire/60"
+                    x-text="'Analyse en cours — ' + nonReferencees.analyseProgression + '%'"></span>
+
+              <!-- Regroupement visuel (piste 3) : réunit sous le nom le plus cité
+                   les noms qui lui ressemblent. JAMAIS une affirmation d'identité —
+                   cf. _grouperNonReferencees() et l'avertissement affiché plus bas. -->
+              <div class="c-ligne-filtre-encadre flex shrink-0 items-center gap-1 rounded-full border border-ivoire/15 p-1">
+                <span class="rounded-full px-4 h-[30px] inline-flex items-center text-xs font-semibold uppercase tracking-[1px] cursor-pointer"
+                      :class="nonReferencees.groupement ? 'bg-ivoire/15 text-ivoire' : 'text-ivoire/50'"
+                      @click="nonReferencees.groupement = !nonReferencees.groupement; nonReferenceesReinitialiserLot()">Regrouper les noms proches</span>
+              </div>
+
+              <div x-show="nonReferencees.groupement" x-cloak
+                   class="c-ligne-filtre-encadre flex shrink-0 items-center gap-1 rounded-full border border-ivoire/15 p-1">
+                <template x-for="opt in [{v:0.95,l:'95 %'},{v:0.9,l:'90 %'},{v:0.85,l:'85 %'}]" :key="opt.v">
+                  <span class="rounded-full px-4 h-[30px] inline-flex items-center text-xs font-semibold uppercase tracking-[1px] cursor-pointer"
+                        :class="nonReferencees.seuilGroupement === opt.v ? 'bg-ivoire/15 text-ivoire' : 'text-ivoire/50'"
+                        @click="nonReferencees.seuilGroupement = opt.v" x-text="opt.l"></span>
+                </template>
+              </div>
+            </div>
+
+            <!-- Compteur de sélection : occurrences ET noms, parce que les deux
+                 chiffres racontent des choses différentes (1 nom cité 33 fois vs
+                 33 noms cités 1 fois). -->
+            <p class="text-xs text-ivoire/50">
+              <span x-text="nonReferenceesFiltrees().length"></span> nom(s) affiché(s) sur
+              <span x-text="getNbMatieresNonReferencees()"></span> —
+              <span x-text="nonReferenceesOccurrencesAffichees()"></span> occurrence(s) concernée(s).
+            </p>
+          </div>
+
+          <!-- VUE À PLAT (lots)
+               `x-if` et NON `x-show` : les deux vues partagent nonReferenceesLot(),
+               qui rend des NOMS à plat et des GROUPES en vue regroupée. Avec
+               `x-show`, la vue masquée continue d'évaluer ses expressions — la vue
+               groupée recevait alors des entrées à plat et appelait `.membres` sur
+               un objet qui n'en a pas (TypeError en console, mesuré 22/08/2026).
+               `x-if` retire le template du DOM : plus de croisement possible, et
+               50 lignes de moins rendues pour rien. -->
+          <template x-if="!nonReferencees.groupement">
           <div class="space-y-2 max-w-3xl">
-            <template x-for="entree in getMatieresNonReferenceesAgregees()" :key="entree.nom">
+            <template x-for="entree in nonReferenceesLot()" :key="entree.nom">
               <div class="flex items-center justify-between gap-4 p-3 bg-ivoire/5 rounded text-sm">
                 <div class="flex-1 min-w-0">
                   <span class="text-ivoire/90" x-text="entree.nom"></span>
                   <span class="text-xs text-ivoire/50 block" x-text="entree.count + ' occurrence(s) — ' + entree.nbFormules + ' formule(s)/accord(s)'"></span>
+                  <!-- Meilleur candidat connu, affiché seulement si l'analyse a été
+                       faite. Information, pas présélection : le clic reste explicite
+                       et passe par la popup (le Bloc A n'écrit rien). -->
+                  <span x-show="nonReferenceesCandidat(entree.nom)" x-cloak class="text-xs text-ivoire/50 block"
+                        x-text="nonReferenceesCandidat(entree.nom) ? 'Candidat : ' + nonReferenceesCandidat(entree.nom).nom + ' (' + formaterScorePourcentage(nonReferenceesCandidat(entree.nom).score) + ')' : ''"></span>
                 </div>
                 <button type="button" @click="ouvrirPopupCorrespondance(entree.nom)" class="btn-action-standard shrink-0">Faire correspondre</button>
               </div>
             </template>
-            <p x-show="getMatieresNonReferenceesAgregees().length === 0" class="text-sm text-ivoire/60 text-center py-8">
-              ✅ Aucune matière non référencée. Bibliothèque cohérente !
-            </p>
           </div>
+          </template>
+
+          <!-- VUE REGROUPÉE (même raison qu'au-dessus pour `x-if`) -->
+          <template x-if="nonReferencees.groupement">
+          <div class="space-y-4 max-w-3xl">
+            <div class="p-3 rounded text-sm" style="background:rgba(255,213,79,0.08); border:1px solid rgba(255,213,79,0.25)">
+              <p class="text-ivoire/90">
+                <span x-text="nonReferenceesResumeGroupes().groupes"></span> groupe(s) —
+                <span x-text="nonReferenceesResumeGroupes().noms"></span> nom(s),
+                <span x-text="nonReferenceesResumeGroupes().occurrences"></span> occurrence(s) ·
+                <span x-text="nonReferenceesResumeGroupes().isoles"></span> nom(s) sans voisin.
+              </p>
+              <p class="text-xs text-ivoire/60 mt-1">
+                Regroupement de noms qui se ressemblent — <strong class="text-ivoire">pas</strong> une
+                affirmation d'identité. Des molécules distinctes peuvent tomber dans le même groupe
+                (« Ethyl Salicylate » / « Methyl Salicylate »). Chaque nom se traite individuellement.
+              </p>
+            </div>
+
+            <!-- BLOC B — SÉLECTION OPT-IN : rien n'est coché au départ, Romain coche
+                 ce qu'il juge identique. L'en-tête ouvre la MÊME popup que le clic
+                 unitaire, armée sur la sélection, et reste inerte tant qu'elle est vide.
+                 `c-checkbox` est le composant de case existant (components.css:521) :
+                 SANS lui, la règle globale `input, textarea, select { width: 100% }`
+                 (style.css:391) s'applique — mesuré 22/08/2026, la case occupait 552 px
+                 en display:block, écrasait le nom à width:0 et chevauchait le bouton. -->
+            <template x-for="groupe in nonReferenceesLot()" :key="groupe.pivot">
+              <div class="rounded border border-ivoire/10">
+                <div class="flex items-center justify-between gap-4 px-3 py-2 bg-ivoire/5">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <input type="checkbox" class="c-checkbox"
+                           :checked="nonReferenceesMembresSelectionnes(groupe).length === groupe.membres.length"
+                           @change="nonReferenceesBasculerGroupe(groupe)"
+                           :title="nonReferenceesMembresSelectionnes(groupe).length === groupe.membres.length ? 'Tout décocher' : 'Tout cocher le groupe'">
+                    <span class="text-sm text-ivoire/90 truncate" x-text="groupe.pivot"></span>
+                  </div>
+                  <div class="flex items-center gap-4 shrink-0">
+                    <span class="text-xs text-ivoire/50 whitespace-nowrap"
+                          x-text="nonReferenceesMembresSelectionnes(groupe).length + ' / ' + groupe.nbNoms + ' nom(s) — ' + groupe.occurrences + ' occ.'"></span>
+                    <button type="button" class="btn-action-standard whitespace-nowrap"
+                            x-show="groupe.nbNoms > 1"
+                            :disabled="nonReferenceesMembresSelectionnes(groupe).length === 0"
+                            :class="{ 'opacity-40 cursor-not-allowed': nonReferenceesMembresSelectionnes(groupe).length === 0 }"
+                            @click="ouvrirPopupCorrespondanceGroupe(groupe)"
+                            x-text="'Lier la sélection (' + nonReferenceesMembresSelectionnes(groupe).length + ')'"></button>
+                  </div>
+                </div>
+                <div class="divide-y divide-ivoire/5">
+                  <template x-for="entree in groupe.membres" :key="entree.nom">
+                    <!-- Ligne cochée = SURLIGNÉE, jamais "les autres grisées" : en
+                         opt-in, tout serait grisé à l'ouverture. -->
+                    <div class="flex items-center justify-between gap-4 p-3 text-sm"
+                         :class="{ 'bg-ivoire/5': nonReferenceesEstSelectionne(entree.nom) }">
+                      <label class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer">
+                        <input type="checkbox" class="c-checkbox"
+                               :checked="nonReferenceesEstSelectionne(entree.nom)"
+                               @change="nonReferenceesBasculerSelection(entree.nom)">
+                        <span class="flex-1 min-w-0">
+                          <span class="text-ivoire/90 block truncate" x-text="entree.nom"></span>
+                          <span class="text-xs text-ivoire/50 block" x-text="entree.count + ' occurrence(s) — ' + entree.nbFormules + ' formule(s)/accord(s)'"></span>
+                        </span>
+                      </label>
+                      <button type="button" @click="ouvrirPopupCorrespondance(entree.nom)" class="btn-action-standard shrink-0 whitespace-nowrap">Faire correspondre</button>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </template>
+          </div>
+          </template>
+
+          <!-- Navigation par lots — COMMUNE aux deux vues (noms à plat / groupes) :
+               les 1464 lignes étaient rendues d'un seul bloc avant le Bloc A. -->
+          <div x-show="nonReferenceesFiltrees().length > 0" class="flex items-center gap-4 pt-4 max-w-3xl">
+            <button type="button" class="btn-action-mineure" @click="nonReferenceesChangerLot(-1)"
+                    :disabled="nonReferenceesPageCourante() === 0"
+                    :class="{ 'opacity-40 cursor-not-allowed': nonReferenceesPageCourante() === 0 }">← Lot précédent</button>
+            <span class="text-xs text-ivoire/60"
+                  x-text="'Lot ' + (nonReferenceesPageCourante() + 1) + ' / ' + nonReferenceesNbLots() + (nonReferencees.groupement ? ' (groupes)' : '')"></span>
+            <button type="button" class="btn-action-mineure" @click="nonReferenceesChangerLot(1)"
+                    :disabled="nonReferenceesPageCourante() >= nonReferenceesNbLots() - 1"
+                    :class="{ 'opacity-40 cursor-not-allowed': nonReferenceesPageCourante() >= nonReferenceesNbLots() - 1 }">Lot suivant →</button>
+            <div class="c-ligne-filtre-encadre flex shrink-0 items-center gap-1 rounded-full border border-ivoire/15 p-1 ml-auto">
+              <template x-for="taille in [25, 50, 100]" :key="taille">
+                <span class="rounded-full px-4 h-[30px] inline-flex items-center text-xs font-semibold uppercase tracking-[1px] cursor-pointer"
+                      :class="nonReferencees.taillePage === taille ? 'bg-ivoire/15 text-ivoire' : 'text-ivoire/50'"
+                      @click="nonReferencees.taillePage = taille; nonReferenceesReinitialiserLot()"
+                      x-text="taille + ' / lot'"></span>
+              </template>
+            </div>
+          </div>
+
+          <p x-show="nonReferenceesFiltrees().length === 0" class="text-sm text-ivoire/60 text-center py-8"
+             x-text="getNbMatieresNonReferencees() === 0
+                     ? '✅ Aucune matière non référencée. Bibliothèque cohérente !'
+                     : 'Aucun nom ne correspond à ces filtres.'"></p>
         </section>
         </div>
 
@@ -3674,6 +3920,20 @@
           <span class="text-xs text-ivoire/50" x-show="aliasReview.dernierRapport" x-text="aliasReview.dernierRapport"></span>
         </div>
 
+        <!-- Compte rendu du dernier geste de fusion + annulation — même mécanique
+             et même présentation que le bandeau de l'écran "Matières non
+             référencées". Une fusion remappe N ingrédients dispersés dans la
+             bibliothèque et archive une fiche : sans ce bouton, revenir en
+             arrière se fait à la main, fiche par fiche. -->
+        <div x-show="aliasReview.dernierGeste" x-cloak
+             class="mb-6 flex items-center justify-between gap-4 p-3 rounded text-sm"
+             style="background:rgba(76,175,80,0.10); border:1px solid rgba(76,175,80,0.30)">
+          <span class="text-ivoire/90" x-text="aliasReview.dernierGeste"></span>
+          <button type="button" class="btn-action-standard shrink-0 whitespace-nowrap"
+                  x-show="peutAnnulerFusionAlias()"
+                  @click="annulerDerniereFusionAlias()">Annuler ce geste</button>
+        </div>
+
         <div class="space-y-3">
           <template x-for="candidate in getAliasCandidatesByStatus('pending_review')" :key="candidate.id">
             <div class="bg-[#1F1329] rounded-md p-4 border border-ivoire/10">
@@ -3764,9 +4024,30 @@
           <h3 class="mb-0">Faire correspondre</h3>
           <button type="button" @click="fermerPopupCorrespondance()" class="text-ivoire/50 hover:text-ivoire text-xl leading-none">&times;</button>
         </div>
-        <p class="text-sm text-ivoire/60 mb-4">
+        <p class="text-sm text-ivoire/60 mb-4" x-show="correspondance.nomsGroupe.length === 0">
           Nom externe : <strong class="text-ivoire" x-text="correspondance.nomExterne"></strong>
         </p>
+
+        <!-- BLOC B — MODE GROUPE. La popup est INCHANGÉE en dessous : mêmes deux
+             voies, même recherche, mêmes boutons, même création de fiche. Seule
+             cette entête change, pour dire sans ambiguïté sur combien de noms le
+             prochain clic va agir — et lesquels. Le scoring et le nom pré-rempli
+             restent ceux du nom pivot (le plus cité du groupe). -->
+        <div x-show="correspondance.nomsGroupe.length > 0" x-cloak class="mb-4">
+          <p class="text-sm text-ivoire/60">
+            <strong class="text-ivoire" x-text="correspondance.nomsGroupe.length"></strong>
+            noms sélectionnés — le choix ci-dessous s'appliquera à tous.
+          </p>
+          <div class="mt-2 max-h-32 overflow-y-auto rounded bg-ivoire/5 p-2">
+            <template x-for="nom in correspondance.nomsGroupe" :key="nom">
+              <span class="text-xs text-ivoire/70 block" x-text="nom"></span>
+            </template>
+          </div>
+          <p class="text-xs text-ivoire/50 mt-2">
+            Scoring et nom de fiche calculés depuis « <span x-text="correspondance.nomExterne"></span> »,
+            le nom le plus cité de la sélection.
+          </p>
+        </div>
 
         <!-- Correctif hors phase (22/08/2026) — RECHERCHE LIBRE DANS LA POPUP.
              Même composant que les recherches Matières et Formules
@@ -3896,7 +4177,8 @@
         </div>
 
         <div class="pt-4 border-t border-ivoire/10">
-          <p class="text-xs uppercase tracking-widest text-ivoire/50 mb-3">Ou créer une nouvelle fiche</p>
+          <p class="text-xs uppercase tracking-widest text-ivoire/50 mb-3"
+             x-text="correspondance.nomsGroupe.length > 0 ? 'Ou créer une fiche qui réunit le groupe' : 'Ou créer une nouvelle fiche'"></p>
           <div class="flex gap-3">
             <input type="text" x-model="correspondance.nouvelleFicheNom" class="c-input flex-1" placeholder="Nom de la nouvelle matière" />
             <button type="button" @click="creerFicheEtCorrespondre()" class="btn-action-majeure shrink-0"><span class="track-label">Créer et lier</span></button>
