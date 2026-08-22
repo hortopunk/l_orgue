@@ -1,0 +1,55 @@
+/* design-tokens.css — L'Orgue V3
+ *
+ * Design tokens extraits de DESIGN.md (sections 1, 2, 3, 4, 7.1, 10.2).
+ * Implémenté en Phase 0.4, mis à jour Phase 1.1 (DESIGN.md v3.3).
+ */
+
+:root {
+  /* === PALETTE FONDAMENTALE (DESIGN.md 1.1, v3.3) === */
+  --color-bg-void: #140B1C;
+  --color-bg-primary: #1F1329;
+  --color-text-primary: #F5EAE0;
+  --color-border-default: #6B5B7B;
+
+  /* === Fond mauve profond des cartes (DESIGN.md 5.2/6.1, Phase 6.1 Bloc A) ===
+     Dark mode intégral : plus aucune carte/formulaire ivoire — toutes les
+     surfaces (.c-card, .c-modal-card) utilisent ce même gradient, cohérent
+     avec .bg-ambiance/.bg-accueil (troncature de leur linear-gradient de base,
+     sans les foyers radiaux d'ambiance qui n'ont de sens qu'en plein écran). */
+  --gradient-card-mauve: linear-gradient(155deg, #2A1826 0%, #1F1329 45%, #170D20 100%);
+
+  /* === FAMILLES OLFACTIVES — bloc SUPPRIMÉ, PHASE 5 (5.8).
+     Les 17 couleurs existaient en 4 exemplaires (DESIGN.md §2 normatif · SCENTREE_COULEURS
+     app.js exécutable · tailwind.config index.html · ces tokens). Ce 4e exemplaire n'avait
+     AUCUN consommateur — 0 `var(--color-famille-*)` dans tout src/, re-vérifié avant
+     suppression. Source unique de couleur de matière = SCENTREE_COULEURS via
+     getCouleurFamille() (DESIGN.md §2 "Source_unique_couleur", décision R9). === */
+
+  /* === FONTS (DESIGN.md 3.2) === */
+  --font-display: 'EB Garamond', Georgia, serif;
+  --font-body: 'Libre Baskerville', Georgia, serif;
+
+  /* === SPACING SCALE (DESIGN.md 4.1) === */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 12px;
+  --spacing-lg: 16px;
+  --spacing-xl: 24px;
+  --spacing-2xl: 32px;
+  --spacing-3xl: 48px;
+  --spacing-4xl: 64px;
+
+  /* === BORDER RADIUS — PHASE 5 BLOC 3 (5.11) : bloc vidé de ses tokens morts.
+     `--radius-badge-sharp` et `--radius-badge-pill` n'avaient AUCUN consommateur
+     dans tout src/ (0 `var(...)`, re-vérifié). `--radius-card`(8px) était de
+     surcroît écrasé par la redéclaration de style.css (14px), elle-même supprimée
+     faute de nœud DOM. `--radius-input` reste déclaré une seule fois, dans
+     style.css, aux côtés de sa règle consommatrice. Les 4 valeurs canoniques
+     (DESIGN.md 5.1bis) ne transitent par aucun token : elles sont écrites en dur
+     dans components.css et servies par les utilitaires Tailwind. === */
+
+  /* === TRANSITIONS (DESIGN.md 7.1) === */
+  --transition-fast: 250ms ease-out;
+  --transition-base: 250ms ease-out;
+  --transition-slow: 350ms ease-out;
+}

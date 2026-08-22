@@ -1,0 +1,603 @@
+/* components.css — L'Orgue V3, Phase 1.2
+ * 8 composants core réutilisables, préfixe .c- pour rester isolés des
+ * classes déjà en usage dans style.css (évite toute collision avec les
+ * pages Matières/Formules/Paramètres existantes — intégration Phase 1.3).
+ * Valeurs reprises littéralement de DESIGN.md v3.3 (sections 1, 3, 5, 9, 10) ;
+ * Input/Modal/Toast = propositions validées par Romain (non spécifiées
+ * dans DESIGN.md).
+ */
+
+/* === 1. BUTTON (DESIGN.md 5.1) === */
+
+/* PHASE 5 BLOC 7 (5.18) — `.c-btn-primary` (+ variante `--on-ivoire`) SUPPRIMEE :
+   remplacee par `btn-action-majeure` (section 1bis), 18 porteurs migres + le bouton
+   a fond plein orphelin `bg-gris-mauve` (1 occurrence, ecran Import). DESIGN.md
+   5.1 annoncait cette suppression des l'Etape 0bis ; elle est effective ici.
+   `.c-btn-secondary--on-ivoire` supprimee aussi (0 porteur restant apres migration ;
+   deja documentee obsolete depuis Phase 6.1 Bloc A, redefinie a l'identique du
+   style par defaut).
+
+   `.c-btn-secondary` de base SURVIT volontairement, pour 3 boutons seulement :
+   Conclusion d'exercice (Valide / A retravailler / Abandonne) et Type a creer
+   (Accord / Formule). Ces 3 la ne sont PAS des actions mais des selecteurs d'etat
+   persistants (ils portent `.is-active`), que DESIGN.md 5.1ter rattache
+   explicitement au Switch — "ne jamais le rattacher a btn-action-standard/mineure/
+   majeure, ne jamais creer de 4e famille pour lui". Les migrer releve donc du
+   chantier Switch, pas de 5.18 ; ce chantier porte en plus l'ecart typo du Switch
+   encore ouvert en 5.17 (10px/400 vs 12px/600 acte). A retirer quand il sera fait. */
+.c-btn-secondary {
+  padding: 9px 0;
+  background: transparent;
+  border: none;
+  border-bottom: 1.5px solid rgba(245, 234, 224, 0.45);
+  color: rgba(245, 234, 224, 0.85);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 250ms ease-out, padding-bottom 250ms ease-out, color 250ms ease-out;
+}
+.c-btn-secondary:hover,
+.c-btn-secondary.is-active {
+  border-color: var(--c-btn-accent, #F5EAE0);
+  padding-bottom: 11px;
+  color: #F5EAE0;
+}
+/* === 1bis. LES 3 FAMILLES DE BOUTONS ACTÉES (DESIGN.md 5.1, v6.2.2) ===
+   PHASE 5 BLOC 7 (5.18) — implémentation réelle. L'Étape 0bis avait acté ces
+   3 familles en DOCUMENTATION SEULE : 0 occurrence dans le code jusqu'ici, et
+   les classes que §5.1 annonçait supprimées (`.c-btn-primary`, `bg-gris-mauve`)
+   étaient toujours en place. Valeurs reprises littéralement de §5.1, à 3
+   précisions près, toutes tracées :
+   - `font-family` : `var(--font-body)` au lieu du littéral 'Libre Baskerville'
+     écrit dans §5.1 — même valeur, idiome du fichier (jamais de police en dur).
+   - `cursor: pointer` : non traité par §5.1, repris des classes remplacées
+     (les <button> natifs ont `cursor: default`) — préservation de comportement
+     existant, pas une valeur nouvelle.
+   - `transition` sur standard/mineure : non traité par §5.1, dérivé de §9/§7.1
+     (Fast/Base 250ms) et repris des classes remplacées, qui l'avaient déjà.
+   Les 3 familles ne portent volontairement AUCUN état actif/sélectionné : §5.1ter
+   tranche qu'un sélecteur d'état persistant est un Switch, jamais une famille de
+   bouton. Les boutons à état de l'app relèvent donc de §5.1ter, pas d'ici. */
+
+/* Action de premier niveau — remplace `.c-btn-secondary` (§5.1 : le souligné
+   devient l'action de premier niveau, fusion avec le rôle de l'ancien "Sceau"). */
+.btn-action-standard {
+  padding: 4px 0;
+  background: transparent;
+  border: none;
+  border-bottom: 1.5px solid rgba(245, 234, 224, 0.45);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #F5EAE0; /* ivoire pur en toute circonstance, §5.1 */
+  cursor: pointer;
+  transition: border-color 250ms ease-out;
+}
+/* hover = SEULE la bordure s'intensifie, 0 changement de couleur de texte (§5.1). */
+.btn-action-standard:hover {
+  border-bottom-color: #F5EAE0;
+}
+
+/* Version réduite/discrète — remplace le doublon `.btn-secondary` (legacy
+   style.css) relevé par l'audit, fusionné ici en une seule classe. */
+.btn-action-mineure {
+  padding: 3px 0;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(245, 234, 224, 0.3);
+  font-family: var(--font-body);
+  font-size: 11px; /* délibérément sous le standard (12px), décision actée §5.1 */
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: rgba(245, 234, 224, 0.65);
+  cursor: pointer;
+  transition: border-color 250ms ease-out, color 250ms ease-out;
+}
+.btn-action-mineure:hover {
+  border-bottom-color: rgba(245, 234, 224, 0.65);
+  color: #F5EAE0;
+}
+
+/* Action majeure — remplace `.c-btn-primary` (ancien "Sceau") ET le bouton à
+   fond plein orphelin `bg-gris-mauve`. Mécanique toggle pill EXACTE, pas un
+   cadre à fond plein : piste externe 45.5px ⊃ pavé intérieur 32px résultant
+   (45.5 - 2×1.75 bordure - 2×5 padding). Porte obligatoirement un
+   `<span class="track-label">` — c'est lui le pavé visuel, pas le bouton. */
+.btn-action-majeure {
+  display: inline-flex;
+  align-items: center;
+  height: 45.5px;
+  padding: 5px;
+  border-radius: 22.75px;
+  border: 1.75px solid rgba(245, 234, 224, 0.25);
+  background: transparent;
+  font-family: var(--font-body);
+  position: relative;
+  cursor: pointer;
+}
+.btn-action-majeure .track-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0 24px;
+  border-radius: 18px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #F5EAE0;
+  background: transparent;
+  transition: background 400ms ease-out;
+}
+/* fond du pavé au survol = ivoire 0.15, valeur exacte du toggle pill actif.
+   0 couleur d'accent contextuel — décision actée §5.1 (élimine le cas non géré
+   des pages sans famille olfactive), donc identique sur toute l'app. */
+.btn-action-majeure:hover .track-label {
+  background: rgba(245, 234, 224, 0.15);
+}
+
+/* === 2. CARD (DESIGN.md 5.2) === */
+
+.c-card {
+  background: var(--gradient-card-mauve);
+  color: #F5EAE0;
+  border: 1px solid rgba(245, 234, 224, 0.1);
+  border-radius: 6px; /* 4-8px */
+  padding: 24px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38); /* 8-20px / 22-50px / 0.35-0.4 */
+}
+.c-card--accent {
+  border-left: 3px solid var(--c-card-accent, #6B5B7B);
+}
+
+/* PHASE 6.1 Bloc B (retouches) — nom en tête de card liste (matière, formule/
+   accord) : le <h4> par défaut (18px, style.css) ne domine pas assez les
+   métadonnées secondaires de la card (famille/tags, catégorie, badges). Classe
+   dédiée plutôt qu'un changement du <h4> global (36 usages ailleurs dans
+   l'app, hors périmètre) — même famille/poids que h4 (EB Garamond, gras,
+   DESIGN.md 3.3), taille seule augmentée. */
+.c-card-nom {
+  font-size: 1.375rem; /* 22px @ 16px base — était 18px (h4 par défaut) */
+  /* PHASE 5 BLOC 3bis — graisse explicite (audit 5.17bis) : cette classe ne
+     déclarait que font-size, la graisse 600 dépendait silencieusement de la
+     parade `body h4` (style.css). Testé : retirer `body h4` seule fait tomber
+     .c-card-nom à 400 sans aucun signal visuel évident. 0 changement de rendu
+     ici (déjà 600 aujourd'hui via héritage) — lève juste la dépendance cachée. */
+  font-weight: 600;
+}
+
+/* PHASE 5 BLOC 1 (5.2/5.12) — nom d'élément individuel HORS carte de liste :
+   fiche matière, fiche formule, titre d'exercice École (DESIGN.md 8.4), nom de
+   méthode École (DESIGN.md 8.1). Même niveau que .c-card-nom au sens de
+   DESIGN.md 3.3 v6.2.2 : H2_bold = 22px/600. Ces 4 titres portaient jusqu'ici
+   le couple d'utilitaires Tailwind `text-xl font-bold` = 20px/700, hors charte
+   sur les DEUX axes (taille sous-dimensionnée d'un niveau, graisse 700 absente
+   de la charte depuis 3.2bis). Classe dédiée plutôt que réemploi de
+   .c-card-nom : ces titres ne sont pas des noms de carte de liste, et la
+   graisse est déclarée explicitement ici (les hôtes sont des <h3>, dont la
+   valeur d'élément est 600 — on ne dépend pas de cet héritage). */
+.c-titre-element {
+  font-size: 1.375rem; /* 22px — H2, DESIGN.md 3.3 */
+  font-weight: 600;    /* variante _bold, DESIGN.md 3.2bis */
+}
+/* Le champ d'édition en place (fiche matière) doit rester à la taille du titre
+   qu'il remplace, sinon le titre rétrécit au clic sur "Éditer". `.c-input` est
+   déclaré plus bas dans ce même fichier, donc à spécificité égale il gagnerait
+   avec ses 13px de texte de saisie — d'où le sélecteur composé. */
+.c-input.c-titre-element {
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+
+/* Bloc mauve secondaire (répartition/notes/échantillons/arborescence, DESIGN.md 5.2) */
+.c-block-mauve {
+  border: 1px solid rgba(245, 234, 224, 0.18);
+  border-radius: 6px;
+  color: #F5EAE0;
+  padding: 16px;
+}
+
+/* === 3. BADGE === */
+
+/* Tags famille (DESIGN.md 5.3) */
+.c-fam-chip {
+  display: inline-block;
+  padding: 6px 13px;
+  border-radius: 12px;
+  font-family: var(--font-body);
+  /* PHASE 5 BLOC 3bis (5.17) — 11px -> 12px : t2_bold, DESIGN.md 3.4 nomme
+     « chips_famille/tag (`.fam-chip`,`.tag-chip`, migrés, 5.3) » comme porteur
+     explicite de t2_bold. Le 11px était hors des 3 niveaux t1/t2/t3. Graisse 600
+     déjà conforme : seule la taille bougeait. Arrondi 12px inchangé (5.11). */
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  font-weight: 600;
+  color: #F5EAE0;
+  background: var(--c-fam-color, #696969);
+  border: 1px solid transparent;
+  opacity: 0.35;
+  cursor: pointer;
+  transition: opacity 250ms ease-out;
+}
+.c-fam-chip.is-selected {
+  opacity: 1;
+}
+.c-fam-chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border: 1px solid rgba(245, 234, 224, 0.18);
+  border-radius: 6px;
+  padding: 10px;
+}
+
+/* Chips tags-facette (1.3.9) — pas de couleur de famille associée (tags libres,
+   SCHEMA.md section 1), donc contour neutre plutôt que le fond coloré de
+   .c-fam-chip ; même mécanique opacité/sélection et même geometrie de pilule,
+   pour rester visuellement cohérent avec les chips famille. */
+.c-tag-chip {
+  display: inline-block;
+  padding: 6px 13px;
+  border-radius: 12px;
+  font-family: var(--font-body);
+  /* PHASE 5 BLOC 3bis (5.17) — 11px -> 12px, t2_bold. DESIGN.md 3.4 nomme
+     `.tag-chip` AU MÊME TITRE que `.fam-chip` comme porteur de t2_bold : les deux
+     chips partagent le niveau de texte, seule leur MÉCANIQUE de sélection diffère
+     (5.3/5.10.1 — opacité sur fond coloré vs fond+bordure sur contour neutre). */
+  font-size: 12px;
+  letter-spacing: 0.3px;
+  font-weight: 600;
+  color: rgba(245, 234, 224, 0.65);
+  background: transparent;
+  border: 1px solid rgba(245, 234, 224, 0.25);
+  cursor: pointer;
+  transition: background-color 250ms ease-out, color 250ms ease-out, border-color 250ms ease-out;
+}
+.c-tag-chip.is-selected {
+  background: rgba(245, 234, 224, 0.18);
+  color: #F5EAE0;
+  border-color: rgba(245, 234, 224, 0.6);
+}
+
+/* Flags qualitatifs (DESIGN.md 5.8) */
+.c-flag {
+  display: inline-block;
+  width: 64px;
+  padding: 4px 0;
+  /* PHASE 5 BLOC 3 — 3px -> 4px : migration actée en Étape 0bis (DESIGN.md 5.1bis,
+     "fusion 3px(flag qualitatif)+4px(badges Tailwind), même rôle fonctionnel,
+     1 seule valeur retenue" ; répété en 5.8). Le 3px était hors des 4 valeurs
+     canoniques et n'avait que ce porteur visible. */
+  border-radius: 4px;
+  text-align: center;
+  font-family: var(--font-body);
+  /* PHASE 5 BLOC 3bis (5.17) — 9px/700 -> t3_bold 10px/600. DESIGN.md 5.8 donne le
+     CSS littéral de la fiche (`font-size: 10px; font-weight: 600`) et dit « typo =
+     t3_bold (10px/600, 3.4) SUR LES 4 FLAGS » : le 9px était sous la borne t3=10px,
+     la graisse 700 est absente de la charte (3.2bis). L'arrondi 4px reste inchangé
+     (acté par 5.11, clos). */
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.c-flag--ok { background: #4CAF50; color: #0D2B0F; }
+.c-flag--fort { background: #E53935; color: #3D0A08; }
+.c-flag--faible { background: #FFD54F; color: #3D2F00; }
+/* PHASE 5 BLOC 3bis (5.17) — `font-weight: 400` retiré : DESIGN.md 5.8 précise que
+   « le flag vide PERD sa graisse 400 propre (ex 9px/400), absorbée par t3_bold ». Les
+   4 flags partagent désormais la graisse 600 de `.c-flag`. Fond/couleur inchangés. */
+.c-flag--empty { background: rgba(245, 234, 224, 0.1); color: rgba(245, 234, 224, 0.45); } /* PHASE 6.1 Bloc A — inversé mauve→ivoire, la carte hôte n'est plus ivoire */
+
+/* Badge de statut (brouillon/validée/archivée — palette validée Phase 1.1 ;
+   exercice — SCHEMA.md v3.0.2, Phase 4 conversion École→Studio) */
+.c-badge-status {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 12px;
+  font-family: var(--font-body);
+  font-size: 10px;
+  /* PHASE 5 BLOC 3bis (5.17) — 700 -> 600 : t3_bold, DESIGN.md 3.4 (« badge_statut
+     (`.c-badge-status`) » est nommé porteur explicite de t3_bold) et 3.2bis (« 0
+     graisse 700 dans la charte », variantes 400|600 uniquement). La TAILLE était
+     déjà conforme (t3 = 10px) : seule la graisse était hors charte. */
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.c-badge-status--brouillon { background: #F5EAE0; color: #1F1329; } /* PHASE 6.1 Bloc A — opacifié (était 0.35, pensé pour reposer sur une carte ivoire) : les cartes sont désormais mauves, un fond translucide n'offrirait plus un contraste fiable pour le texte mauve */
+.c-badge-status--validee { background: #4CAF50; color: #FFFFFF; }
+.c-badge-status--archivee { background: #6B5B7B; color: #FFFFFF; }
+.c-badge-status--exercice { background: #1F1329; color: #F5EAE0; }
+
+/* Badge conclusion École (1.3.5) — statut de conclusion d'un exercice, affiché
+   sur la carte/fiche Studio une fois converti (Formula.conclusion_ecole,
+   SCHEMA.md section 2). Mêmes couleurs sémantiques que .c-flag (vert/jaune/
+   rouge, DESIGN.md 5.8) mais largeur libre : "À retravailler" dépasserait les
+   64px fixes de .c-flag. */
+.c-badge-conclusion {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-family: var(--font-body);
+  /* PHASE 5 BLOC 3bis (5.17) — 9px/700 -> t3_bold 10px/600, même migration que
+     `.c-flag` ci-dessus : ce badge partage le rôle « badge/état/étiquette courte »
+     de t3 (DESIGN.md 3.4) et ses couleurs sémantiques avec les flags (cf. le
+     commentaire de fusion juste au-dessus). L'arrondi 4px reste inchangé (5.11). */
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+.c-badge-conclusion--valide { background: #4CAF50; color: #0D2B0F; }
+.c-badge-conclusion--a_retravailler { background: #FFD54F; color: #3D2F00; }
+.c-badge-conclusion--abandonne { background: #E53935; color: #3D0A08; }
+
+/* === 3bis. LISTE — APPARITION EN CASCADE (Phase 5.1, DESIGN.md 9) ===
+   Fade opacity pur sur calque de taille fixe — jamais de scale/slide (règle
+   stricte DESIGN.md 9). Durée = var(--transition-slow), la vitesse "Slow"
+   (350ms ease-out, DESIGN.md 9) déjà définie dans design-tokens.css — aucune
+   valeur inventée ici. Le décalage entre éléments (animation-delay) est
+   calculé par item via :style inline (index de boucle), car CSS seul ne
+   permet pas de dériver un délai d'un index x-for. */
+.c-stagger-item {
+  animation: c-stagger-fade-in var(--transition-slow) both;
+}
+@keyframes c-stagger-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* === 4. INPUT / FORMFIELD (proposition validée — généralisation DESIGN.md 8.9) === */
+
+.c-input {
+  display: block;
+  width: 100%;
+  /* PHASE 5 (post-Bloc 7, Romain 19/08/2026) — fond plat `#1F1329`
+     (--color-bg-primary), conforme DESIGN.md§8.9. Une bascule générale vers
+     `--gradient-card-mauve` a été tentée puis ANNULÉE (décision Romain) : le dégradé
+     reste réservé aux cartes (§5.2). Les <select> font exception depuis ce même
+     arbitrage — fond transparent, cf. règle `select` dans style.css. */
+  background: #1F1329;
+  border: 1px solid rgba(245, 234, 224, 0.15);
+  border-radius: 6px;
+  color: #F5EAE0;
+  font-family: var(--font-body);
+  /* PHASE 5 BLOC 3bis (5.17) — 13px -> t2 (12px, DESIGN.md 3.4). Même migration que
+     la règle `input, textarea, select` de style.css : le texte de saisie n'était
+     rattaché à aucun niveau t, son 13px venait de l'héritage `body`. Arbitrage Romain
+     18/08/2026, documenté en 3.4. Le sélecteur composé `.c-input.c-titre-element`
+     (champ d'édition en place, Bloc 1) reste prioritaire et garde ses 22px. */
+  font-size: 12px;
+  padding: 10px 12px;
+  transition: border-color 250ms ease-out, padding 250ms ease-out;
+}
+.c-input::placeholder {
+  color: rgba(245, 234, 224, 0.35);
+}
+.c-input:focus {
+  outline: none;
+  border: 2px solid #F5EAE0;
+  padding: 9px 11px; /* compense l'épaississement de bordure, évite un saut de layout */
+}
+
+/* Variante recherche/filtre (1.3.6) — "Recherche par nom", "Filtre par..." :
+   fond transparent, juste un liseré discret. Les champs de saisie standard
+   (création/édition) gardent .c-input tel quel, non modifié ci-dessus. */
+.c-input--search {
+  background: transparent;
+}
+.c-input--search:focus {
+  background: transparent;
+}
+
+/* PHASE 5.16 (Romain, 19/08/2026) — recherche remontée sur la ligne tri/Intensité
+   (index.html), grandie proportionnellement à la hauteur du SEUL encadré Intensité
+   (`.c-fam-chip-group`, 56px — hors label "Intensité odorante" au-dessus, pas le
+   bloc label+encadré entier). Valeur figée à 56px (pas 100%/items-stretch) car
+   c'est la hauteur de l'encadré voisin qui sert de référence, pas celle de la
+   ligne entière. 3 classes = spécificité volontairement au-dessus de .c-input
+   seul, pour gagner face à Tailwind CDN quel que soit l'ordre d'injection réel
+   (cf. bug .scentree-link, 5.15). */
+/* PHASE 5 (post-Bloc 7, Romain 19/08/2026) — recherche Matières + Formules : même
+   arrondi que les boutons/pills présents sur leur ligne (tri `rounded-full`,
+   Origine/Statut/Studio-École/Intensité `rounded-full`). 3 classes = parade cascade
+   Tailwind CDN (même geste que `.c-input--line` ci-dessous). Texte t1 standard
+   (14px/400, DESIGN.md§3.4/§3.2bis). */
+.c-input.c-input--search.c-input--pill {
+  border-radius: 9999px;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+/* Hauteur de LIGNE DE FILTRES, commune aux 2 pages (Matières + Formules) : 40px =
+   hauteur du bouton de tri FLECHE+NOM voisin (38px + 2×1px de bordure), qui sert de
+   référence d'uniformité sur toute la ligne. Remplace les 2 modificateurs distincts
+   `--grown`(56px, Matières) et `--formule`(40px, Formules) : les 2 pages partagent
+   désormais la même ligne, donc la même hauteur.
+   padding-gauche 20px = rayon du pill (40px/2) : le texte démarre exactement où la
+   courbe se termine et où la ligne droite commence, pas sous la courbe. */
+.c-input.c-input--search.c-input--line {
+  height: 40px;
+  padding: 0 16px 0 20px;
+}
+
+/* PHASE 5 (post-Bloc 7, Romain 19/08/2026) — ANNULÉ : la bordure ivoire 100% opaque
+   des encadrés de la ligne de filtres haute est retirée, retour à la bordure d'origine
+   `border-ivoire/15` (Tailwind, inchangée dans le markup — cette règle ne la
+   surchargeait plus que par erreur). La demande "100%" se reporte cette fois sur le
+   TEXTE, pas la bordure ni le fond — cf. `.c-ligne-filtre-tri-texte` ci-dessous. */
+
+/* Texte du bouton de tri (icône + libellé "Nom"/"Statut"/etc.) passé en ivoire 100%
+   opaque — était `text-ivoire/70`(icône)/`text-ivoire/80`(libellé). Portée volontai-
+   rement limitée au tri : les chips Origine/Statut/Studio-École/Intensité gardent
+   leur opacité de texte différenciée actif/inactif (`text-ivoire`/`text-ivoire/50`),
+   c'est un signal d'état fonctionnel, pas une décoration à uniformiser. */
+.c-ligne-filtre-tri-texte {
+  color: #F5EAE0;
+}
+
+/* === 5. MODAL (proposition validée — flou conservé, cohérent avec l'existant) === */
+
+.c-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+}
+.c-modal-card {
+  background: var(--gradient-card-mauve);
+  color: #F5EAE0;
+  border: 1px solid rgba(245, 234, 224, 0.1);
+  border-radius: 6px;
+  width: 100%;
+  max-width: 640px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 32px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+  position: relative;
+}
+.c-modal-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background: transparent;
+  border: none;
+  color: rgba(245, 234, 224, 0.5);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 250ms ease-out;
+}
+.c-modal-close:hover {
+  color: #F5EAE0;
+}
+
+/* === 6. TABS (généralisation DESIGN.md 7 — nav romaine + sous-nav souligné) === */
+
+.c-tabs {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+.c-tabs__item {
+  color: rgba(245, 234, 224, 0.5);
+  font-family: var(--font-body);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: color 250ms ease-out;
+}
+.c-tabs__item:hover {
+  color: #F5EAE0; /* PHASE 6.1 Bloc A (6.1.5) — hover nav 100% ivoire, absent auparavant */
+}
+.c-tabs__item.is-active {
+  color: #F5EAE0;
+  border-bottom: 0.75px solid #F5EAE0;
+  padding-bottom: 3px;
+}
+.c-tabs__item.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* === 8. CHECKBOX (1.3.11) — composant personnalisé (pas défaut Tailwind/navigateur),
+   palette mauve/ivoire, 20px (≥18-20px accessibilité), état coché/décoché
+   sans ambiguïté (case pleine ivoire + coche mauve vs case vide contour ivoire). */
+.c-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  padding: 0;
+  border: 1.5px solid rgba(245, 234, 224, 0.4);
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  position: relative;
+  flex-shrink: 0;
+  backdrop-filter: none;
+  transition: border-color 250ms ease-out, background-color 250ms ease-out, transform 150ms ease-out;
+}
+.c-checkbox:hover {
+  border-color: rgba(245, 234, 224, 0.75);
+}
+.c-checkbox:checked {
+  background: #F5EAE0;
+  border-color: #F5EAE0;
+  transform: scale(1.05);
+}
+.c-checkbox:checked::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 2px;
+  width: 5px;
+  height: 10px;
+  border: solid #1F1329;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.c-checkbox:focus-visible {
+  outline: 2px solid var(--color-focus, #FFD54F);
+  outline-offset: 2px;
+}
+
+/* === 7bis. CLICKABLE ROW (1.3.8) — lignes cliquables qui ne sont ni un bouton
+   "sceau" ni un bouton "souligné" (ex: exercices en cours, arborescence de
+   versions) : sans affordance dédiée elles sont visuellement indiscernables
+   d'un texte passif. Feedback discret au survol, cohérent avec .card:hover,
+   sans emprunter le vocabulaire des boutons (pas de bordure/soulignement). */
+.c-clickable-row {
+  cursor: pointer;
+  transition: background-color 250ms ease-out;
+}
+.c-clickable-row:hover {
+  background: rgba(245, 234, 224, 0.06);
+}
+
+/* === 7. TOAST (proposition validée) === */
+
+.c-toast-container {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 70;
+}
+.c-toast {
+  background: #140B1C;
+  color: #F5EAE0;
+  border: 1px solid rgba(245, 234, 224, 0.15);
+  border-left: 3px solid var(--c-toast-accent, #F5EAE0);
+  /* border-radius retiré — PHASE 5 BLOC 3 : `.c-toast`/`.c-toast-container` ne
+     sont référencés NI dans index.html NI dans js/ (re-vérifié). Les 3 toasts
+     réels de l'app (autosave, import, conversion École) sont rendus avec des
+     utilitaires Tailwind, pas avec ces classes. */
+  padding: 12px 16px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  min-width: 220px;
+  max-width: 360px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+.c-toast--success { --c-toast-accent: #4CAF50; }
+.c-toast--error { --c-toast-accent: #E53935; }
+.c-toast--info { --c-toast-accent: #F5EAE0; }

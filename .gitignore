@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+package-lock.json
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE & Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Build
+dist/
+build/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Archive (versioned separately or not needed)
+archive/
+
+# data/data.json est désormais livré (données de départ publiques, décision Romain
+# pré-v1.0.0) — volontairement PAS exclu ici. Seules les copies/exports ponctuels
+# à la racine (ci-dessous) restent hors dépôt : ce sont des fichiers de travail
+# locaux (archives, backups), jamais la donnée livrée.
+
+# Copies et exports ponctuels de data.json à la racine : fichiers de travail
+# locaux (certificats de test, exports temporaires), jamais la donnée livrée.
+# Motif ancré à la racine uniquement, pour ne pas attraper data/data.json.
+/*data*.json
+/*_tmp.json
+
+# Backups protégés en écriture (PHASE 6.2.1) — copies de data.json, même raison
+docs/backups-securises/
+
+# Outillage local Claude Code (non pertinent pour le dépôt public)
+.claude/

@@ -1,0 +1,24 @@
+{
+  "name": "orgue-a-parfum",
+  "version": "1.0.0",
+  "description": "Application locale de formulation parfumerie/cosmétique (100% statique, sans backend, sans build step)",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "start": "node launcher/launcher.js"
+  },
+  "dependencies": {},
+  "devDependencies": {},
+  "vendored": {
+    "_comment": "PHASE 9.1 (H.1) — remplace l'ancien bloc 'cdn'. Ces versions sont FIGÉES et servies depuis src/vendor/ et src/fonts/, plus depuis un CDN : l'application fonctionne intégralement hors ligne. Rien n'est installé via npm.",
+    "alpinejs": "3.16.2 → src/vendor/alpine.min.js",
+    "tailwindcss": "3.4.17 (Play CDN, syntaxe v3) → src/vendor/tailwind.js",
+    "fonts": "EB Garamond + Libre Baskerville (latin, latin-ext) → src/fonts/"
+  },
+  "notes": [
+    "Aucune étape de build : les dépendances sont vendorisées telles quelles dans src/vendor/ et src/fonts/, servies par le launcher.",
+    "npm start lance le launcher (serveur local + API /api/data + archivage). Ne pas servir src/ avec un serveur statique nu : l'application perdrait la sauvegarde.",
+    "Tailwind est figé en 3.4.17 : la config inline d'index.html est en syntaxe v3, passer en v4 exigerait de la réécrire en CSS.",
+    "Navigateur cible : Firefox (ouvert automatiquement par le launcher)."
+  ]
+}

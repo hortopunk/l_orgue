@@ -1,0 +1,5 @@
+{
+  "dataJsonPath": "..\\data\\data.json",
+  "archiveFolder": "..\\archive",
+  "port": 3847
+}
