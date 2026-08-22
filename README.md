@@ -145,23 +145,61 @@ Dans les deux cas (méthode simplifiée ou script `.bat`), le launcher sert l'ap
 
 ## Résolution de problèmes (troubleshooting)
 
-**Le terminal indique que `node` n'est pas reconnu comme une commande**
-Node.js n'est pas installé, ou n'est pas accessible dans le `PATH` du système. Réinstaller Node.js et redémarrer le terminal (et la session Windows si besoin) avant de réessayer.
+Les entrées sont classées par le message que vous voyez réellement — à l'écran ou dans le terminal. Cherchez le vôtre.
 
-**Le navigateur affiche une page d'erreur ou ne s'ouvre pas automatiquement**
-Vérifier dans le terminal que `node launcher.js` n'a pas affiché d'erreur au démarrage (port déjà utilisé par un autre processus, dossier introuvable). Si le serveur tourne mais que le navigateur ne s'ouvre pas seul, ouvrir manuellement l'adresse locale affichée dans le terminal.
+### Au lancement
 
-**L'application affiche une erreur de chargement avec un bouton « Réessayer »**
-Le serveur n'est pas (ou plus) actif. Vérifier dans le terminal que `node launcher.js` tourne toujours, sans message d'erreur ; le relancer si nécessaire, puis cliquer sur **Réessayer**.
+**`node` n'est pas reconnu comme une commande interne ou externe**
+Node.js n'est pas installé, ou n'est pas accessible dans le `PATH`. L'installer depuis [nodejs.org](https://nodejs.org/), puis ouvrir un **nouveau** terminal : une fenêtre déjà ouverte conserve l'ancien `PATH` et continuera d'échouer.
 
-**Le fichier `src/index.html` a été ouvert directement (double-clic) et l'application ne fonctionne pas**
-Comportement attendu : l'application ne peut pas charger ni sauvegarder de données sans le serveur. Fermer cet onglet et relancer via `node launcher.js` (méthode simplifiée ou script `.bat`).
+**`[server] Le port 3847 est deja utilise.`**
+Une instance du launcher tourne déjà, probablement dans une fenêtre de terminal réduite ou fermée sans arrêter le processus. Dans ce cas, inutile d'en relancer une : l'application est déjà servie à l'adresse habituelle. Sinon, deux issues :
 
-**Le script `.bat` indique qu'aucun des répertoires spécifiés n'a été trouvé**
-Les chemins renseignés dans le script (`ORGUE_DIR_1`/`ORGUE_DIR_2`) ne correspondent pas à l'emplacement réel du dossier `launcher/` sur ce poste. Corriger les chemins dans le script.
+- retrouver l'occupant du port — sous Windows, `netstat -ano | findstr :3847` en donne le PID, que le Gestionnaire des tâches permet d'arrêter ;
+- ou changer `"port"` dans `launcher/config.json` pour un port libre (3848, par exemple).
 
-**Le port configuré est déjà utilisé par un autre processus**
-Une instance du serveur tourne peut-être déjà en arrière-plan. Fermer les fenêtres de terminal ouvertes précédemment pour L'Orgue, ou redémarrer le poste, avant de relancer.
+**`[firefox] Firefox introuvable aux emplacements standards. Ouvrez manuellement : http://localhost:3847`**
+Ce n'est pas une panne : le launcher ne sait ouvrir que Firefox, cherché à deux emplacements précis. **Le serveur, lui, tourne normalement.** Ouvrir l'adresse affichée dans le navigateur de votre choix — l'application fonctionne dans tout navigateur récent, même si elle n'est testée que sous Firefox.
+
+### Au chargement des données
+
+**« Launcher inaccessible » — `Impossible de charger data.json depuis le launcher (Failed to fetch)`**
+Le serveur n'est pas joignable : jamais lancé, arrêté, ou fenêtre de terminal fermée. Le relancer, puis cliquer **Réessayer**.
+
+**« Launcher inaccessible » — `Impossible de charger data.json depuis le launcher (Réponse HTTP 503)`**
+Nuance importante : le serveur **tourne**, mais ne trouve pas le fichier de données. Le terminal affiche le chemin exact qu'il a cherché (`data.json introuvable à ...`). Causes habituelles : projet déplacé, ou `dataJsonPath` de `launcher/config.json` qui pointe à côté. Corriger le chemin, puis **Réessayer**.
+
+**Vos données restent consultables sans serveur**
+Sur l'écran « Launcher inaccessible », le bouton **Ouvrir mon fichier data** charge un `data.json` (ou une archive horodatée) directement depuis le disque. Filet de secours pour consulter ou récupérer une version — mais **la sauvegarde reste impossible tant que le serveur n'est pas relancé**.
+
+**Un bandeau rouge annonce que l'interface n'a pas pu démarrer**
+Le message précise lequel des trois cas s'applique :
+
+- *« Le serveur du launcher ne répond pas »* — serveur arrêté, le relancer ;
+- *« vendor/alpine.min.js est introuvable sur le serveur (erreur 404) »* — `src/vendor/` absent ou incomplet, restaurer le projet depuis le dépôt ;
+- *« a bien été téléchargé mais ne s'est pas exécuté »* — fichier corrompu, remplacer `src/vendor/alpine.min.js`.
+
+### À la sauvegarde
+
+**`Échec de la sauvegarde vers le launcher`**
+Vos modifications ne sont pas perdues : elles restent dans l'autosave local du navigateur en attendant. Relancer le launcher, puis refaire une modification pour déclencher une nouvelle sauvegarde.
+
+**Le terminal affiche `Erreur lors de l'ecriture/archivage`**
+Le serveur n'a pas pu écrire le fichier. Vérifier l'espace disque, et surtout **si le projet réside dans un dossier synchronisé** (Synology Drive, OneDrive, Dropbox) : la synchronisation peut verrouiller `data.json` au moment de l'écriture. Mettre la synchro en pause, ou sortir le projet du dossier synchronisé.
+
+**`Structure inattendue : matieres_premieres/accords/formules requis.` ou `JSON invalide.`**
+Survient à l'import global (Paramètres → Importer) ou en Édition avancée. Le launcher refuse d'écrire un fichier qui n'a pas la forme attendue — **c'est une protection : votre `data.json` actuel est intact.** L'objet envoyé doit contenir les trois tableaux `matieres_premieres`, `accords` et `formules`, même vides.
+
+### Divers
+
+**`src/index.html` ouvert directement (double-clic) et rien ne fonctionne**
+Comportement attendu : en `file://`, le navigateur interdit les requêtes vers le launcher ; l'application ne peut ni charger ni sauvegarder. Fermer cet onglet et passer par `npm start`.
+
+**Une valeur modifiée réapparaît à l'ancienne après rechargement**
+Une sauvegarde a échoué sans être remarquée. Le terminal du launcher est l'arbitre : chaque sauvegarde réussie y écrit une ligne `data.json ecrit`, et tout échec y laisse son motif exact.
+
+**Récupérer une version antérieure des données**
+Le dossier `archive/` contient des copies horodatées (`data_JJ-MM-AAAA_HH-MM-SS.json`), les plus anciennes étant rangées dans `archive/archives_anciennes/`. Deux façons de revenir en arrière : les charger via **Ouvrir mon fichier data** pour les inspecter d'abord, ou — launcher arrêté — remplacer `data/data.json` par la copie choisie avant de relancer.
 
 ---
 
