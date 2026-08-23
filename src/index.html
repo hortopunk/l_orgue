@@ -3685,7 +3685,7 @@
           </div>
           <div>
             <label class="t1 uppercase text-ivoire/60 block mb-2">Statut</label>
-            <select x-model="builder.statut">
+            <select x-model="builder.statut" class="c-input">
               <option value="brouillon">Brouillon</option>
               <option value="validée">Validée</option>
               <option value="archivée">Archivée</option>
@@ -3767,7 +3767,7 @@
                    éditables. @change appelle builderChangerUnite() qui remet EXPLICITEMENT
                    l'ancienne valeur à null (aucune conversion g↔parts n'existe au schéma). -->
               <div class="col-span-2">
-                <select x-model="ing.unite" @change="builderChangerUnite(ing)" class="w-full t1">
+                <select x-model="ing.unite" @change="builderChangerUnite(ing)" class="c-input w-full">
                   <option value="g">g</option>
                   <option value="parts">parts</option>
                 </select>
@@ -3787,7 +3787,7 @@
                      sans attribut value retombe sur son texte, ce qui écrivait littéralement
                      "— (non jugé)" dans flag — testé, hors schéma). La chaîne vide est le seul
                      véhicule fiable côté DOM ; elle est reconvertie en null immédiatement. -->
-                <select x-model="ing.flag" @change="if (!ing.flag) ing.flag = null" class="w-full t1">
+                <select x-model="ing.flag" @change="if (!ing.flag) ing.flag = null" class="c-input w-full">
                   <option value="">— (non jugé)</option>
                   <option value="ok">ok</option>
                   <option value="trop_fort">trop_fort</option>

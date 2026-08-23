@@ -494,6 +494,11 @@ select {
   background-position: calc(100% - 18px) calc(50% - 3px), calc(100% - 13px) calc(50% - 3px);
   background-size: 5px 5px, 5px 5px;
   background-repeat: no-repeat;
+  border: 1px solid rgba(245, 234, 224, 0.15);
+  border-radius: 6px;
+  color: #F5EAE0;
+  font-size: 12px; /* t2, cohérent .c-input — remplace t1 (14px) hérité */
+  padding-left: 16px; /* texte après border-radius 6px, comme .c-input */
   padding-right: 32px;
 }
 /* `.c-input` pose `background:#1F1329` en raccourci (0,1,0) : un raccourci
