@@ -377,7 +377,7 @@
      18/08/2026, documenté en 3.4. Le sélecteur composé `.c-input.c-titre-element`
      (champ d'édition en place, Bloc 1) reste prioritaire et garde ses 22px. */
   font-size: 12px;
-  padding: 10px 12px;
+  padding: 10px 12px 10px 16px; /* padding-left: 16px = border-radius 6px + marge, texte après la courbe */
   transition: border-color 250ms ease-out, padding 250ms ease-out;
 }
 .c-input::placeholder {
@@ -386,7 +386,7 @@
 .c-input:focus {
   outline: none;
   border: 2px solid #F5EAE0;
-  padding: 9px 11px; /* compense l'épaississement de bordure, évite un saut de layout */
+  padding: 9px 11px 9px 15px; /* compense l'épaississement de bordure, conserve alignement */
 }
 
 /* Variante recherche/filtre (1.3.6) — "Recherche par nom", "Filtre par..." :
