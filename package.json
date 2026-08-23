@@ -1,6 +1,6 @@
 {
   "name": "orgue-a-parfum",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Application locale de formulation parfumerie/cosmétique (100% statique, sans backend, sans build step)",
   "private": true,
   "license": "GPL-3.0-or-later",
