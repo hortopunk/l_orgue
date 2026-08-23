@@ -3,7 +3,7 @@
 :root {
   /* === Palette fondamentale (DESIGN.md 1.1, v3.3) === */
   --color-bg-void: #140B1C;           /* Mauve le plus profond */
-  --color-bg-primary: #1F1329;        /* Mauve profond — mis à jour Phase 1.1 (était #2D1B3D, valeur DESIGN.md pré-3.3) */
+  --color-bg-primary: #1F1329;        /* Mauve profond (DESIGN.md 1.1) */
   --color-text-primary: #F5EAE0;      /* Ivoire Chaud */
   --color-border-default: #6B5B7B;    /* Gris-Mauve */
 
@@ -107,7 +107,13 @@ html, body {
    !important, insensible à l'ordre d'injection. */
 body,
 body.font-body {
-  background: linear-gradient(135deg, #2D1B3D 0%, #453052 50%, #2D1B3D 100%);
+  background:
+    radial-gradient(ellipse 900px 500px at 12% -5%, rgba(163,79,54,0.4) 0%, transparent 60%),
+    radial-gradient(ellipse 700px 500px at 88% 30%, rgba(97,44,38,0.3) 0%, transparent 55%),
+    radial-gradient(ellipse 800px 600px at 20% 75%, rgba(139,66,74,0.28) 0%, transparent 55%),
+    radial-gradient(ellipse 700px 500px at 90% 100%, rgba(97,44,38,0.35) 0%, transparent 55%),
+    linear-gradient(155deg, #2A1826 0%, #1F1329 45%, #170D20 100%);
+  background-color: #1F1329;
   color: var(--color-text-primary);
   font-family: var(--font-body), Georgia, serif;
   font-size: 0.75rem; /* 12px @ 16px base — nomenclature t2, PHASE 8 */
@@ -408,12 +414,8 @@ small, .text-small {
 input, textarea, select {
   width: 100%;
   padding: var(--space-md) var(--space-lg);
-  /* PHASE 5 (post-Bloc 7, Romain 19/08/2026) — rgba(45,27,61,x) = #2D1B3D (bg-mauve,
-     couleur PRÉ-Phase 1.1) en trame translucide : remplacé par `#1F1329`
-     (--color-bg-primary), même geste que .c-input (components.css). LIVE sur les
-     champs du Builder qui n'ont pas la classe `.c-input` (builder.nom,
-     ing.unite/poids_g/flag, etc.) — `.c-input` gagne déjà sur ceux qui la portent. */
-  background: #1F1329;
+  /* Fond mauve plat (--color-bg-primary, DESIGN.md 1.1) pour champs Builder sans .c-input */
+  background: var(--color-bg-primary);
   border: 1px solid rgba(245, 234, 224, 0.08);
   border-radius: var(--radius-input);
   font-family: var(--font-body);
@@ -513,11 +515,8 @@ select.c-input {
 input:focus, textarea:focus, select:focus {
   outline: none;
   border-color: var(--color-focus);
-  /* PHASE 5 (post-Bloc 7, Romain 19/08/2026) — même fond qu'au repos (pas de bascule
-     de couleur au focus) : rgba(45,27,61,0.7) était #2D1B3D translucide (bg-mauve),
-     supprimé. Le feedback focus reste porté par border-color+box-shadow ci-dessous,
-     déjà suffisant (pas besoin d'un 2e signal par le fond). */
-  background: #1F1329;
+  /* Même fond qu'au repos — feedback focus porté par border-color + box-shadow */
+  background: var(--color-bg-primary);
   box-shadow: 0 0 0 3px rgba(255, 213, 79, 0.15);
 }
 /* Le <select> reste transparent au focus aussi (le raccourci `background` de la règle

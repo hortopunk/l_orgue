@@ -36,7 +36,7 @@
             // les fonds bg-primary/bg-mauve basculent sur le dégradé carte, y compris
             // les champs de saisie — DESIGN.md§8.9 mis à jour). 0 consommateur
             // résiduel vérifié avant suppression du token.
-            'mauve-clair': '#453052',
+            // 'mauve-clair' supprimé (v1.0.0) — remplacer par var(--color-bg-primary)
             ivoire: '#F5EAE0',
             'gris-mauve': '#6B5B7B',
             // PHASE 5 (5.8) — bloc `famille: {...}` (17 couleurs olfactives) SUPPRIMÉ :
@@ -439,7 +439,7 @@
                   <span x-text="{nom:'Nom', famille_olfactive:'Famille', cout_par_gramme:'Coût', date_achat:'Date d\'achat', fournisseur:'Fournisseur'}[matieres.sortBy]"></span>
                 </button>
                 <div x-show="sortMenuOpen" @click.outside="sortMenuOpen = false" x-cloak
-                     class="absolute top-full right-0 mt-1 bg-mauve-clair border border-ivoire/10 rounded-md shadow-lg z-10 min-w-[140px]">
+                     class="absolute top-full right-0 mt-1 border border-ivoire/10 rounded-md shadow-lg z-10 min-w-[140px]" style="background: var(--color-bg-primary)">
                   <template x-for="opt in [{v:'nom',l:'Nom'},{v:'famille_olfactive',l:'Famille'},{v:'cout_par_gramme',l:'Coût'},{v:'date_achat',l:'Date d\'achat'},{v:'fournisseur',l:'Fournisseur'}]" :key="opt.v">
                     <div class="px-4 py-2 t1 text-ivoire/80 hover:bg-ivoire/10 cursor-pointer"
                            @click="matieres.sortBy = opt.v; sortMenuOpen = false" x-text="opt.l"></div>
@@ -1215,7 +1215,7 @@
                     <div class="relative" style="max-width:420px">
                       <input type="text" class="c-input" placeholder="Rechercher une matière première..." x-model="classifSearch">
                       <div x-show="classifSearch.trim().length > 0" x-cloak
-                           class="absolute z-10 w-full mt-1 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background:#453052">
+                           class="absolute z-10 w-full mt-1 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background: var(--color-bg-primary)">
                         <template x-for="m in data.matieres_premieres.filter(m => m.nom.toLowerCase().includes(classifSearch.toLowerCase()) && !getExerciceEcoleById(ecole.currentExerciseId).matieres_roles.some(mr => mr.matiere_id === m.id)).slice(0, 8)" :key="m.id">
                           <div class="flex items-center justify-between gap-2 p-3 hover:bg-ivoire/10 cursor-pointer t1"
                                @click="ajouterMatiereClassification(ecole.currentExerciseId, m.id); classifSearch = ''">
@@ -1276,7 +1276,7 @@
                           <input type="text" class="c-input t1" style="background:#1F1329"
                                  :placeholder="'Ajouter une matière ' + getLabelRole('methode_classique', cfg.role) + '...'" x-model="search">
                           <div x-show="search.trim().length > 0" x-cloak
-                               class="absolute z-10 w-full mt-1 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background:#453052">
+                               class="absolute z-10 w-full mt-1 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background: var(--color-bg-primary)">
                             <template x-for="m in getMatieresParRole(getExerciceEcoleById(ecole.currentExerciseId), cfg.role).map(id => getMatiereById(id)).filter(m => m && m.nom.toLowerCase().includes(search.toLowerCase()) && !etape.matieres_impliquees.includes(m.id))" :key="m.id">
                               <div class="flex items-center justify-between gap-2 p-3 hover:bg-ivoire/10 cursor-pointer t1"
                                    @click="jcEtapeAjouterMatiere(ecole.currentExerciseId, cfg.num, m.id, jcMaxMatieresEtape(cfg.num)); search = ''">
@@ -1427,7 +1427,7 @@
                     <div class="relative" x-show="getExerciceEcoleById(ecole.currentExerciseId).matieres_impact.length < 4" style="max-width:420px">
                       <input type="text" class="c-input" placeholder="Rechercher une matière première..." x-model="candidateSearch">
                       <div x-show="candidateSearch.trim().length > 0" x-cloak
-                           class="absolute z-10 w-full mt-1 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background:#453052">
+                           class="absolute z-10 w-full mt-1 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background: var(--color-bg-primary)">
                         <template x-for="m in data.matieres_premieres.filter(m => m.nom.toLowerCase().includes(candidateSearch.toLowerCase()) && !getExerciceEcoleById(ecole.currentExerciseId).matieres_impact.some(mi => mi.matiere_id === m.id)).slice(0, 8)" :key="m.id">
                           <div class="flex items-center justify-between gap-2 p-3 hover:bg-ivoire/10 cursor-pointer t1"
                                @click="kgsAjouterCandidate(ecole.currentExerciseId, m.id); candidateSearch = ''">
@@ -1570,7 +1570,7 @@
                           <div class="relative" style="max-width:420px">
                             <input type="text" class="c-input t1" style="background:#1F1329" placeholder="Rechercher..." x-model="extendSearch">
                             <div x-show="extendSearch.trim().length > 0" x-cloak
-                                 class="absolute z-10 w-full mt-1 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background:#453052">
+                                 class="absolute z-10 w-full mt-1 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background: var(--color-bg-primary)">
                               <template x-for="m in kgsGetCandidatsRestants(getExerciceEcoleById(ecole.currentExerciseId)).map(id => getMatiereById(id)).filter(m => m && m.nom.toLowerCase().includes(extendSearch.toLowerCase()))" :key="m.id">
                                 <div class="flex items-center justify-between gap-2 p-3 hover:bg-ivoire/10 cursor-pointer t1"
                                      @click="kgsEtendreAccord(ecole.currentExerciseId, m.id); extendSearch = ''">
@@ -1657,7 +1657,7 @@
                         <div class="relative mb-4" x-show="!etape.resultat_valide && etape.matieres_impliquees.length < cpfMaxMatieresEtape(1)" style="max-width:420px">
                           <input type="text" class="c-input t1" style="background:#1F1329" placeholder="Rechercher une matière première..." x-model="coeurSearch">
                           <div x-show="coeurSearch.trim().length > 0" x-cloak
-                               class="absolute z-10 w-full mt-1 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background:#453052">
+                               class="absolute z-10 w-full mt-1 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background: var(--color-bg-primary)">
                             <template x-for="m in data.matieres_premieres.filter(m => m.nom.toLowerCase().includes(coeurSearch.toLowerCase()) && !etape.matieres_impliquees.includes(m.id)).slice(0, 8)" :key="m.id">
                               <div class="flex items-center justify-between gap-2 p-3 hover:bg-ivoire/10 cursor-pointer t1"
                                    @click="cpfEtapeAjouterMatiere(ecole.currentExerciseId, 1, m.id, cpfMaxMatieresEtape(1)); coeurSearch = ''">
@@ -1738,7 +1738,7 @@
                               <input type="text" class="c-input t1" style="background:#1F1329" placeholder="Ajouter une matière..."
                                      x-model="accSearch[acc.id]" @input="accSearch[acc.id] = $event.target.value">
                               <div x-show="(accSearch[acc.id] || '').trim().length > 0" x-cloak
-                                   class="absolute z-10 w-full mt-1 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background:#453052">
+                                   class="absolute z-10 w-full mt-1 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background: var(--color-bg-primary)">
                                 <template x-for="m in data.matieres_premieres.filter(m => m.nom.toLowerCase().includes((accSearch[acc.id]||'').toLowerCase()) && !acc.matieres.includes(m.id)).slice(0, 8)" :key="m.id">
                                   <div class="flex items-center justify-between gap-2 p-3 hover:bg-ivoire/10 cursor-pointer t1"
                                        @click="cpfAjouterMatiereAccessoire(ecole.currentExerciseId, acc.id, m.id); accSearch[acc.id] = ''">
@@ -1817,7 +1817,7 @@
                         <div class="relative mb-4" x-show="!etape.resultat_valide && etape.matieres_impliquees.length < cpfMaxMatieresEtape(2)" style="max-width:420px">
                           <input type="text" class="c-input t1" style="background:#1F1329" placeholder="Rechercher une matière première..." x-model="baseSearch">
                           <div x-show="baseSearch.trim().length > 0" x-cloak
-                               class="absolute z-10 w-full mt-1 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background:#453052">
+                               class="absolute z-10 w-full mt-1 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background: var(--color-bg-primary)">
                             <template x-for="m in data.matieres_premieres.filter(m => m.nom.toLowerCase().includes(baseSearch.toLowerCase()) && !etape.matieres_impliquees.includes(m.id)).slice(0, 8)" :key="m.id">
                               <div class="flex items-center justify-between gap-2 p-3 hover:bg-ivoire/10 cursor-pointer t1"
                                    @click="cpfEtapeAjouterMatiere(ecole.currentExerciseId, 2, m.id, cpfMaxMatieresEtape(2)); baseSearch = ''">
@@ -1867,7 +1867,7 @@
                         <div class="relative mb-4" x-show="!etape.resultat_valide && etape.matieres_impliquees.length < cpfMaxMatieresEtape(3)" style="max-width:420px">
                           <input type="text" class="c-input t1" style="background:#1F1329" placeholder="Rechercher (liste dédiée suggérée)..." x-model="pontSearch">
                           <div x-show="pontSearch.trim().length > 0" x-cloak
-                               class="absolute z-10 w-full mt-1 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background:#453052">
+                               class="absolute z-10 w-full mt-1 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background: var(--color-bg-primary)">
                             <template x-for="m in cpfGetSuggestionsPont().filter(m => m.nom.toLowerCase().includes(pontSearch.toLowerCase()) && !etape.matieres_impliquees.includes(m.id)).slice(0, 8)" :key="m.id">
                               <div class="flex items-center justify-between gap-2 p-3 hover:bg-ivoire/10 cursor-pointer t1"
                                    @click="cpfEtapeAjouterMatiere(ecole.currentExerciseId, 3, m.id, cpfMaxMatieresEtape(3)); pontSearch = ''">
@@ -1958,7 +1958,7 @@
                     <div class="relative" x-show="!getExerciceEcoleById(ecole.currentExerciseId).matiere_signature_id" style="max-width:420px">
                       <input type="text" class="c-input t1" style="background:#1F1329" placeholder="Rechercher (suggestions signature en priorité)..." x-model="sigSearch">
                       <div x-show="sigSearch.trim().length > 0" x-cloak
-                           class="absolute z-10 w-full mt-1 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background:#453052">
+                           class="absolute z-10 w-full mt-1 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background: var(--color-bg-primary)">
                         <template x-for="m in becGetSuggestionsSignature().filter(m => m.nom.toLowerCase().includes(sigSearch.toLowerCase())).slice(0, 8)" :key="m.id">
                           <div class="flex items-center justify-between gap-2 p-3 hover:bg-ivoire/10 cursor-pointer t1"
                                @click="becDefinirSignature(ecole.currentExerciseId, m.id); sigSearch = ''">
@@ -2000,7 +2000,7 @@
                       <div class="relative mb-2" x-show="becGetTotalMatieres(getExerciceEcoleById(ecole.currentExerciseId)) < 4" style="max-width:420px">
                         <input type="text" class="c-input t1" style="background:#1F1329" placeholder="Rechercher une matière première..." x-model="vecSearch">
                         <div x-show="vecSearch.trim().length > 0" x-cloak
-                             class="absolute z-10 w-full mt-1 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background:#453052">
+                             class="absolute z-10 w-full mt-1 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background: var(--color-bg-primary)">
                           <template x-for="m in data.matieres_premieres.filter(m => m.nom.toLowerCase().includes(vecSearch.toLowerCase()) && m.id !== getExerciceEcoleById(ecole.currentExerciseId).matiere_signature_id && !getExerciceEcoleById(ecole.currentExerciseId).matieres_vecteurs.includes(m.id)).slice(0, 8)" :key="m.id">
                             <div class="flex items-center justify-between gap-2 p-3 hover:bg-ivoire/10 cursor-pointer t1"
                                  @click="becAjouterVecteur(ecole.currentExerciseId, m.id); vecSearch = ''">
@@ -3453,7 +3453,7 @@
                   </button>
                 </div>
                 <div x-show="triMenuOpen" @click.outside="triMenuOpen = false" x-cloak
-                     class="absolute top-full left-0 mt-1 bg-mauve-clair border border-ivoire/10 rounded-md shadow-lg z-10 min-w-[140px]">
+                     class="absolute top-full left-0 mt-1 border border-ivoire/10 rounded-md shadow-lg z-10 min-w-[140px]" style="background: var(--color-bg-primary)">
                   <template x-for="opt in [{v:'count',l:'Occurrences'},{v:'nom',l:'Nom'},{v:'nbFormules',l:'Formules'}]" :key="opt.v">
                     <div class="px-4 py-2 t1 text-ivoire/80 hover:bg-ivoire/10 cursor-pointer"
                          @click="nonReferencees.tri = opt.v; triMenuOpen = false; nonReferenceesReinitialiserLot()" x-text="opt.l"></div>
@@ -3681,7 +3681,7 @@
         <div class="grid grid-cols-2 gap-4 mb-6">
           <div>
             <label class="t1 uppercase text-ivoire/60 block mb-2">Nom *</label>
-            <input type="text" x-model="builder.nom" placeholder="Ex: Accord bois-ambré n°3" class="t1">
+            <input type="text" x-model="builder.nom" placeholder="Ex: Accord bois-ambré n°3" class="c-input t1">
           </div>
           <div>
             <label class="t1 uppercase text-ivoire/60 block mb-2">Statut</label>
@@ -3696,9 +3696,9 @@
         <!-- Autocomplete ajout ingrédient -->
         <div class="mb-4 relative">
           <label class="t1 uppercase text-ivoire/60 block mb-2">Ajouter un ingrédient</label>
-          <input type="text" x-model="builder.ingredientSearchText" placeholder="Rechercher une matière première..." class="t1">
+          <input type="text" x-model="builder.ingredientSearchText" placeholder="Rechercher une matière première..." class="c-input t1">
           <div x-show="builder.ingredientSearchText.trim().length > 0"
-               class="absolute z-10 w-full mt-1 bg-mauve-clair border border-ivoire/10 rounded-md shadow-lg max-h-56 overflow-y-auto">
+               class="absolute z-10 w-full mt-1 border border-ivoire/10 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background: var(--color-bg-primary)">
             <template x-for="m in builderIngredientsAutocomplete()" :key="m.id">
               <div @click="builderAjouterIngredient(m.id)" class="flex items-center justify-between gap-2 p-3 hover:bg-ivoire/10 cursor-pointer t1">
                 <span x-text="m.nom" class="text-ivoire"></span>
@@ -3843,7 +3843,7 @@
         <!-- Notes -->
         <div class="mb-6">
           <label class="t1 uppercase text-ivoire/60 block mb-2">Notes</label>
-          <textarea x-model="builder.notes" rows="3" class="t1" placeholder="Annotations libres sur la formule..."></textarea>
+          <textarea x-model="builder.notes" rows="3" class="c-input t1" placeholder="Annotations libres sur la formule..."></textarea>
         </div>
 
         <!-- Actions -->
@@ -3860,7 +3860,7 @@
         <!-- Sous-modal : outil de scaling -->
         <div x-show="builder.showScalingModal" x-transition @click.self="builder.showScalingModal = false" class="fixed inset-0 bg-black/60 backdrop-blur-md flex items-center justify-center z-[60]">
           <template x-if="builder.showScalingModal">
-            <div class="bg-mauve-clair w-full max-w-md rounded-md p-6 border border-ivoire/10">
+            <div class="w-full max-w-md rounded-md p-6 border border-ivoire/10" style="background: var(--color-bg-primary)">
               <h4 class="mb-4">Outil de scaling</h4>
               <div class="space-y-3 mb-4">
                 <label class="flex items-center gap-2 cursor-pointer t1">
