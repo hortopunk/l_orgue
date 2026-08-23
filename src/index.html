@@ -61,8 +61,11 @@
           // `grid-cols-14` (grille du Builder, colonne Unité ajoutée) n'existe pas
           // sans cette extension et retomberait silencieusement sans grille du tout.
           // Les col-span-* utilisés restent tous ≤ 12, donc couverts en standard.
+          // PHASE (Notes ingrédient, 23/08/2026) — `grid-cols-16` : colonne Notes (2)
+          // ajoutée à la grille du Builder, même raison que grid-cols-14 ci-dessus.
           gridTemplateColumns: {
             14: 'repeat(14, minmax(0, 1fr))',
+            16: 'repeat(16, minmax(0, 1fr))',
           },
         },
       },
@@ -2627,7 +2630,12 @@
                   </div>
                   <div class="flex items-center justify-between t2 mb-2">
                     <span class="text-ivoire/50" x-text="(formule.ingredients || []).length + ' ingrédients'"></span>
-                    <span class="text-ivoire/50" x-text="(formule.poids_total_cible_g || '?') + ' g'"></span>
+                    <!-- PHASE PARTS (Romain 23/08/2026) — total calculé du RÉEL
+                         (getPoidsTotalFormule) au lieu du snapshot `poids_total_cible_g`,
+                         qui affichait " g" sur des formules en parts et "?" dès que le champ
+                         était absent. Même principe que le % de la fiche détail, recalculé
+                         plutôt que lu d'un instantané figé (PHASE 2.1). -->
+                    <span class="text-ivoire/50" x-text="getPoidsTotalFormule(formule).toFixed(1) + ' parts'"></span>
                   </div>
                   <div class="flex items-center gap-2 flex-wrap">
                     <span class="c-badge-status" :class="'c-badge-status--' + (formule.statut === 'validée' ? 'validee' : formule.statut === 'archivée' ? 'archivee' : formule.statut === 'exercice' ? 'exercice' : 'brouillon')" x-text="formule.statut"></span>
@@ -2691,7 +2699,31 @@
                            jamais sur origin:"personnelle"). Rien affiché si absent. -->
                       <span x-show="getFormuleById(formules.detailId).createur" class="t2 text-ivoire/50 italic" x-text="'Source · ' + getFormuleById(formules.detailId).createur"></span>
                     </div>
+                    <!-- Navigation croisée fork externe ↔ personnel (PHASE Romain 23/08/2026).
+                         "Grand-mère" : présente uniquement sur une copie personnelle issue d'un
+                         fork (duplique_de_id renseigné) ET si la source existe toujours.
+                         "Petite-fille" : présentes sur l'externe ayant déjà donné lieu à ≥1 fork
+                         (duplique_vers_ids, tableau append-only — un même externe peut être
+                         forké plusieurs fois si l'utilisateur y revient). -->
+                    <div class="flex flex-wrap gap-3 mt-2"
+                         x-show="getFormuleById(formules.detailId).duplique_de_id || (getFormuleById(formules.detailId).duplique_vers_ids || []).length > 0">
+                      <template x-if="getFormuleById(formules.detailId).duplique_de_id && getFormuleById(getFormuleById(formules.detailId).duplique_de_id)">
+                        <button type="button" class="t2 text-ivoire/50 hover:text-ivoire/80 underline decoration-dotted"
+                                @click="ouvrirDetailFormule(getFormuleById(formules.detailId).duplique_de_id)">
+                          <span x-text="'Voir la grand-mère — ' + getFormuleById(getFormuleById(formules.detailId).duplique_de_id).nom"></span>
+                        </button>
+                      </template>
+                      <template x-for="pfId in (getFormuleById(formules.detailId).duplique_vers_ids || [])" :key="pfId">
+                        <template x-if="getFormuleById(pfId)">
+                          <button type="button" class="t2 text-ivoire/50 hover:text-ivoire/80 underline decoration-dotted"
+                                  @click="ouvrirDetailFormule(pfId)">
+                            <span x-text="'Voir la petite-fille — ' + getFormuleById(pfId).nom"></span>
+                          </button>
+                        </template>
+                      </template>
+                    </div>
                   </div>
+                  <button type="button" class="btn-action-standard shrink-0" @click="builderDemarrer(formules.detailId)">Éditer la composition</button>
                 </div>
               </div>
 
@@ -2718,8 +2750,25 @@
                 <h4 class="font-display mb-3">Composition</h4>
                 <div class="space-y-2">
                   <template x-for="(ing, idx) in (getFormuleById(formules.detailId).ingredients || [])" :key="idx">
-                    <div class="grid grid-cols-5 gap-3 p-3 bg-ivoire/5 rounded t1 items-center">
-                      <div>
+                    <!-- PHASE (Romain 23/08/2026) — grid-cols-12 à largeurs FIXES abandonnée
+                         (gap réel uniforme mais espace VISIBLE variable selon le contenu), puis
+                         largeurs "au contenu" (shrink-0/flex-initial) abandonnée à son tour :
+                         gap visible homogène (36px) mais colonnes non alignées d'une ligne à
+                         l'autre (chaque ligne recalculait sa propre largeur selon SON contenu).
+                         Solution retenue (Romain 23/08/2026) — largeurs FIXES en px, IDENTIQUES
+                         sur toutes les lignes, dimensionnées sur le contenu RÉEL le plus large
+                         mesuré dans data.json (4162 ingrédients, script de mesure DOM) + marge :
+                         Poids 52px réel→70px, % 41.5px réel→55px, Famille 183.4px réel→200px,
+                         Flag 64px réel→90px, Matière p95=220px réel→260px (les ~5% de noms plus
+                         longs passent sur 2 lignes, cf. min-w-0 ci-dessous — n'importe quelle
+                         largeur fixe aurait un outlier, 260px couvre l'immense majorité en 1
+                         ligne). Résultat : colonnes ALIGNÉES verticalement entre toutes les
+                         lignes (largeur constante) ET gap-9 (36px) réellement homogène (plus
+                         d'"illusion" : la largeur de colonne colle maintenant au contenu réel,
+                         elle ne dépend plus arbitrairement d'une fraction de grille). Notes
+                         (flex-1) absorbe tout le reste, constant lui aussi (le total est fixe). -->
+                    <div class="flex gap-9 p-3 bg-ivoire/5 rounded t1 items-start">
+                      <div class="shrink-0 w-[260px]">
                         <label class="t2 text-ivoire/60 block">Matière</label>
                         <!-- PHASE 6.2.3 — ingrédient non référencé (matiere_id null, nom libre
                              importé sans correspondance catalogue) : nom affiché normalement
@@ -2729,16 +2778,24 @@
                              PHASE 6.2.4 — trace du nom externe affichée UNIQUEMENT si le lien est
                              classé "equivalence" (getTypeLienIngredient) : "exacte" = fusion, plus
                              aucune trace. Icône =/≈ : reclassement dans l'autre sens à tout moment
-                             (basculerTypeLienIngredient), jamais un choix figé. -->
+                             (basculerTypeLienIngredient), jamais un choix figé.
+                             PHASE (Romain 23/08/2026) — icône affichée UNIQUEMENT si
+                             `original_reference` est renseigné (une équivalence à noter existe) :
+                             un ingrédient ajouté directement par recherche, sans nom externe
+                             divergent, n'a rien à arbitrer entre "=" et "≈". -->
+                        <!-- min-w-0 sur les 2 wrappers flex ci-dessous : sans lui, le flex-item
+                             "nom" refuse par défaut de descendre sous sa largeur de contenu
+                             (min-width:auto implicite), et un nom > 260px déborderait de la
+                             colonne au lieu de passer à la ligne (Romain 23/08/2026). -->
                         <template x-if="ing.matiere_id">
-                          <div class="flex items-center gap-2">
-                            <div>
+                          <div class="flex items-center gap-2 min-w-0">
+                            <div class="min-w-0">
                               <span x-text="getMatiereById(ing.matiere_id)?.nom || 'N/A'" class="text-ivoire/90"></span>
                               <span x-show="getTypeLienIngredient(ing) === 'equivalence'" class="ingredient-original">
                                 <span x-text="`(${ing.original_reference || ing.matiere_nom})`"></span>
                               </span>
                             </div>
-                            <button type="button" @click="basculerTypeLienIngredient(ing)"
+                            <button type="button" x-show="ing.original_reference" @click="basculerTypeLienIngredient(ing)"
                                     class="t2 text-ivoire/30 hover:text-ivoire/70 shrink-0"
                                     :title="getTypeLienIngredient(ing) === 'equivalence' ? 'Équivalence — cliquer pour reclasser en correspondance exacte' : 'Correspondance exacte — cliquer pour reclasser en équivalence'">
                               <span x-text="getTypeLienIngredient(ing) === 'equivalence' ? '≈' : '='"></span>
@@ -2746,8 +2803,8 @@
                           </div>
                         </template>
                         <template x-if="!ing.matiere_id">
-                          <div class="flex items-center gap-2">
-                            <span x-text="ing.matiere_nom" class="text-ivoire/70 italic"></span>
+                          <div class="flex items-center gap-2 min-w-0">
+                            <span x-text="ing.matiere_nom" class="text-ivoire/70 italic min-w-0"></span>
                             <button type="button" @click="ouvrirPopupCorrespondance(ing.matiere_nom)"
                                     class="t2 px-2 py-0.5 rounded bg-error/20 text-error hover:bg-error/30 shrink-0"
                                     title="Matière non référencée — cliquer pour faire correspondre">
@@ -2756,45 +2813,89 @@
                           </div>
                         </template>
                       </div>
-                      <div>
-                        <!-- PHASE 7.8 (D-12) — le libellé suit l'unité réelle de l'ingrédient :
-                             il annonçait "Poids (g)" y compris sur une valeur en parts. -->
-                        <label class="t2 text-ivoire/60 block" x-text="ing.unite === 'parts' ? 'Poids (parts)' : 'Poids (g)'"></label>
-                        <span x-text="getPoidsAfficheFiche(ing, getFormuleById(formules.detailId))" class="text-ivoire/90" :class="{ 'italic': scalingFicheActif() && ing.unite === 'g' }"></span>
-                        <!-- Équivalent pesé (option B, D-12) : APERÇU pur, jamais enregistré.
-                             N'apparaît qu'en mode "Poids total cible (g)", seul mode où une
-                             masse absolue est posée — cf. getEquivalentGrammesParts(). -->
-                        <span x-show="getEquivalentGrammesParts(ing, getFormuleById(formules.detailId)) !== null"
-                              class="italic ml-1" style="color:#FFD54F"
-                              x-text="'→ ' + getEquivalentGrammesParts(ing, getFormuleById(formules.detailId)) + ' g'"></span>
+                      <!-- PART / POIDS (Romain 23/08/2026) — les deux colonnes disent des choses
+                           de nature différente, d'où la séparation :
+                           · PART  = la DONNÉE, ce que l'utilisateur a écrit et qui est enregistré ;
+                           · POIDS = le RÉSULTAT DU CALCUL de l'outil de scaling, pure
+                                     visualisation "voilà ce qu'il faut peser pour produire N g".
+                                     Jamais enregistré, jamais écrit en base — d'où le "—" tant
+                                     qu'aucune quantité cible n'est saisie, plutôt qu'une valeur
+                                     qui pourrait passer pour une donnée de la formule. -->
+                      <div class="shrink-0 w-[70px]">
+                        <label class="t2 text-ivoire/60 block">Part</label>
+                        <span x-text="getPoidsIngredient(ing)" class="text-ivoire/90"></span>
                       </div>
-                      <div>
-                        <label class="t2 text-ivoire/60 block">%</label>
+                      <div class="shrink-0 w-[70px]">
+                        <label class="t2 text-ivoire/60 block">Poids (g)</label>
+                        <span x-text="getPoidsGrammesFiche(ing, getFormuleById(formules.detailId)) ?? '—'"
+                              class="italic" :class="scalingFicheActif() ? 'text-ivoire/90' : 'text-ivoire/40'"></span>
+                      </div>
+                      <!-- Libellés "%", "Famille" et "Flag" retirés (redondants avec la valeur
+                           qu'ils surmontaient — un pourcentage, un nom de famille et un flag se
+                           reconnaissent seuls). Remplacés par un espaceur INVISIBLE de même
+                           hauteur : sans lui, ces 3 valeurs remonteraient d'une ligne pendant que
+                           Matière/Part/Poids restent sous leur libellé, cassant l'alignement
+                           horizontal réglé plus haut. Même procédé que la colonne Notes. -->
+                      <div class="shrink-0 w-[55px]">
                         <!-- PHASE 2.1 — pourcentage recalculé du RÉEL (getPourcentageIngredient),
                              plus jamais divisé par poids_total_cible_g (snapshot figé à la
-                             création, NaN si absent, faux dès qu'un ingrédient change). -->
+                             création, NaN si absent, faux dès qu'un ingrédient change). Largeur
+                             fixe 55px (max réel mesuré 41.5px). -->
+                        <label class="t2 block invisible" aria-hidden="true">%</label>
                         <span x-text="getPourcentageIngredient(ing, getFormuleById(formules.detailId)).toFixed(1) + '%'" class="text-ivoire/90"></span>
                       </div>
-                      <div>
-                        <label class="t2 text-ivoire/60 block">Famille</label>
+                      <div class="shrink-0 w-[200px]">
+                        <!-- Largeur fixe 200px (max réel mesuré 183.4px, "Ambré Balsamique"). -->
+                        <label class="t2 block invisible" aria-hidden="true">Famille</label>
                         <span class="c-fam-chip is-selected" :style="'--c-fam-color:' + getCouleurFamille(getFamilleMatiere(getMatiereById(ing.matiere_id)))" x-show="ing.matiere_id">
                           <span x-text="getFamilleMatiere(getMatiereById(ing.matiere_id))"></span>
                         </span>
                         <span class="text-ivoire/40 t2" x-show="!ing.matiere_id">—</span>
                       </div>
-                      <div>
-                        <label class="t2 text-ivoire/60 block">Flag</label>
+                      <div class="shrink-0 w-[90px]">
+                        <!-- Largeur fixe 90px (max réel mesuré 64px, "trop_faible"). -->
+                        <label class="t2 block invisible" aria-hidden="true">Flag</label>
                         <span class="c-flag" :class="ing.flag === 'ok' ? 'c-flag--ok' : ing.flag === 'trop_fort' ? 'c-flag--fort' : ing.flag === 'trop_faible' ? 'c-flag--faible' : 'c-flag--empty'"
                               x-text="ing.flag || '—'"></span>
+                      </div>
+                      <!-- Notes ingrédient (demande Romain 23/08/2026) — éditable directement
+                           depuis la fiche détail, sans passer par "Éditer la composition" :
+                           `ing` référence l'objet réactif live (comme basculerTypeLienIngredient
+                           ci-dessus), x-model écrit donc directement dans data.formules/accords
+                           et déclenche l'autosave via le $watch('data', ...) deep (init()).
+                           Label visible retiré (redondant avec le placeholder) ; `c-input--search`
+                           (modificateur existant, style.css) pour un fond transparent au lieu
+                           du fond plat #1F1329 standard de .c-input. Texte saisi en t1
+                           (demande Romain 23/08/2026, était t2). Espaceur `invisible` de même
+                           hauteur que les <label> des autres colonnes, pour placer la BOÎTE du
+                           textarea au même niveau que les valeurs voisines. Insuffisant seul :
+                           le TEXTE visible à l'intérieur démarre encore 11px plus bas que la
+                           boîte (bordure 1px + padding-top 10px de .c-input, DESIGN.md/style.css —
+                           somme constante focus/blur : 1+10=2+9=11px), donc plus bas que les
+                           valeurs voisines (simples <span>, sans bordure ni padding). Corrigé par
+                           -mt-[11px] sur le textarea, qui compense exactement ce décalage sans
+                           rogner la bordure (constaté au test visuel navigateur, Romain 23/08/2026,
+                           l'alignement par boîte seul ne suffisait pas). -->
+                      <div class="flex-1 min-w-0">
+                        <label class="t2 block invisible" aria-hidden="true">Notes</label>
+                        <textarea x-model="ing.notes" rows="1" placeholder="Notes..."
+                                  class="c-input c-input--search w-full t1 resize-y -mt-[11px]" style="min-height:2.25rem"></textarea>
                       </div>
                     </div>
                   </template>
                   <p x-show="(getFormuleById(formules.detailId).ingredients || []).length === 0" class="t1 text-ivoire/50 text-center py-4">Aucun ingrédient.</p>
                 </div>
                 <div class="mt-4 p-3 bg-ivoire/5 rounded t1">
+                  <!-- Deux lignes distinctes, comme les colonnes Part/Poids ci-dessus : le total
+                       en parts est la DONNÉE (toujours affiché), le total en grammes le
+                       RÉSULTAT DU CALCUL (affiché seulement quand une cible est saisie). -->
                   <div class="flex justify-between">
-                    <span class="text-ivoire/60" x-text="scalingFicheActif() ? 'Nouveau poids total (aperçu) :' : 'Poids total cible :'"></span>
-                    <span x-text="getPoidsTotalApercuFiche(getFormuleById(formules.detailId)) + ' g'" class="text-ivoire/90 font-semibold"></span>
+                    <span class="text-ivoire/60">Total (parts) :</span>
+                    <span x-text="getPoidsTotalFormule(getFormuleById(formules.detailId))" class="text-ivoire/90 font-semibold"></span>
+                  </div>
+                  <div class="flex justify-between" x-show="scalingFicheActif()">
+                    <span class="text-ivoire/60">Total à peser :</span>
+                    <span x-text="getPoidsTotalGrammesFiche(getFormuleById(formules.detailId)) + ' g'" class="font-semibold italic text-ivoire/90"></span>
                   </div>
                   <div class="flex justify-between">
                     <span class="text-ivoire/60">Concentration cible :</span>
@@ -2802,58 +2903,33 @@
                   </div>
                 </div>
 
-                <!-- PHASE 6.1.13 — Scaling direct sur la fiche, sans mode édition préalable :
-                     taper une valeur ne fait qu'un APERÇU réactif (poids ci-dessus recalculés
-                     en direct, en italique tant que l'aperçu est actif) — aucune écriture tant
-                     que "Appliquer" n'est pas cliqué explicitement (non-destructif par défaut,
-                     cf. appliquerScalingFiche() app.js). -->
+                <!-- OUTIL DE CONVERSION (Romain 23/08/2026) — réduit à UNE seule entrée : la
+                     quantité que l'on veut produire. Les 3 modes radio (ratio / poids total /
+                     concentration) ont disparu avec le modèle en parts : "multiplicateur" n'a
+                     plus de sens sur des poids relatifs (2/1/1 ×2 = 4/2/2, même formule), et
+                     "concentration" ne pose aucune masse à peser. Reste le seul geste réel :
+                     "je veux produire N g".
+                     Le bouton "Appliquer" (et appliquerScalingFiche()) est retiré avec eux :
+                     il écrivait le résultat du calcul DANS la formule, ce qui contredit
+                     frontalement la règle posée ici — la colonne Poids est une visualisation,
+                     jamais une donnée enregistrée. L'outil est désormais une calculatrice
+                     pure : 0 écriture possible, donc 0 risque d'écraser les parts. -->
                 <div class="mt-4 p-3 rounded" style="border:1px solid rgba(245,234,224,0.12)" x-data="{ scalingOpen: false }">
                   <button type="button" class="t2 uppercase tracking-widest text-ivoire/60 hover:text-ivoire/90" @click="scalingOpen = !scalingOpen">
-                    <span x-text="scalingOpen ? '▾ Outil de scaling' : '▸ Outil de scaling'"></span>
+                    <span x-text="scalingOpen ? '▾ Convertir en grammes' : '▸ Convertir en grammes'"></span>
                   </button>
                   <div x-show="scalingOpen" class="mt-3 space-y-3">
-                    <!-- PHASE 2.2 — même avertissement que dans la modale de scaling du
-                         Builder : appliquerScalingFiche() ne recalcule que les grammes. -->
-                    <!-- PHASE 7.8 (D-12) — message DÉDOUBLÉ. L'ancien texte unique constatait
-                         un échec ("non affecté(s)") sans dire pourquoi, et restait affiché même
-                         quand un équivalent pesé était désormais proposé. -->
-                    <div x-show="compterIngredientsEnParts(getFormuleById(formules.detailId).ingredients) > 0 && !apercuPartsEnGrammesActif(getFormuleById(formules.detailId))"
-                         class="p-3 rounded t1"
-                         style="border:1px solid rgba(255,213,79,0.4); background:rgba(255,213,79,0.15); color:#FFD54F">
-                      <span x-text="'Cette formule contient ' + compterIngredientsEnParts(getFormuleById(formules.detailId).ingredients) + ' ingrédient(s) en parts, non affecté(s) par la mise à l\'échelle.'"></span>
-                      Les parts expriment un <em>rapport</em>, pas une masse : les multiplier ne
-                      changerait rien. Choisissez « Poids total cible (g) » pour obtenir leur
-                      équivalent pesé.
-                    </div>
-                    <div x-show="apercuPartsEnGrammesActif(getFormuleById(formules.detailId))"
-                         class="p-3 rounded t1"
-                         style="border:1px solid rgba(255,213,79,0.4); background:rgba(255,213,79,0.15); color:#FFD54F">
-                      Équivalent pesé affiché en regard de chaque ingrédient en parts, pour un
-                      total de <span x-text="getPoidsTotalApercuFiche(getFormuleById(formules.detailId))"></span> g.
-                      Aperçu uniquement : « Appliquer » ne modifie que les ingrédients en grammes,
-                      les parts restent intactes.
-                    </div>
-                    <div class="flex flex-wrap gap-4 t1">
-                      <label class="flex items-center gap-2 cursor-pointer">
-                        <input type="radio" value="ratio" x-model="formules.scalingType">
-                        <span class="text-ivoire/80">Multiplicateur (ratio)</span>
-                      </label>
-                      <label class="flex items-center gap-2 cursor-pointer">
-                        <input type="radio" value="poidsTotal" x-model="formules.scalingType">
-                        <span class="text-ivoire/80">Poids total cible (g)</span>
-                      </label>
-                      <label class="flex items-center gap-2 cursor-pointer">
-                        <input type="radio" value="concentration" x-model="formules.scalingType">
-                        <span class="text-ivoire/80">Concentration cible (%)</span>
-                      </label>
-                    </div>
+                    <p class="t1 text-ivoire/60">
+                      Cette formule est écrite en <em>parts</em>. Indiquez la quantité totale que
+                      vous voulez produire : la colonne « Poids (g) » affiche ce qu'il faut peser
+                      pour chaque matière. La formule elle-même n'est pas modifiée.
+                    </p>
                     <div class="flex items-center gap-3">
-                      <input type="number" step="0.001" x-model.number="formules.scalingValue" placeholder="Valeur" class="c-input" style="background:#1F1329; max-width:180px">
-                      <button type="button" class="btn-action-majeure disabled:opacity-50 disabled:cursor-not-allowed" :disabled="!scalingFicheActif()"
-                              @click="appliquerScalingFiche(formules.detailId)">
-                        <span class="track-label">Appliquer</span>
-                      </button>
-                      <span class="t2 text-ivoire/50" x-show="scalingFicheActif()">Aperçu non enregistré tant que vous ne cliquez pas sur Appliquer.</span>
+                      <label class="t1 text-ivoire/80" for="cible-grammes">Poids total cible (g)</label>
+                      <input id="cible-grammes" type="number" step="0.001" min="0" x-model.number="formules.scalingValue"
+                             placeholder="ex. 10" class="c-input" style="background:#1F1329; max-width:180px">
+                      <button type="button" class="btn-action-standard" x-show="scalingFicheActif()"
+                              @click="formules.scalingValue = null">Effacer</button>
                     </div>
                   </div>
                 </div>
@@ -2919,10 +2995,12 @@
 
               <!-- Boutons (1.3.4/1.3.12 — un seul sceau primaire par groupe d'actions,
                    Supprimer démoté en secondaire souligné accent rouge, placé en
-                   dernier pour ne jamais être accessible par réflexe de position). -->
+                   dernier pour ne jamais être accessible par réflexe de position).
+                   "Éditer la composition" déplacé en haut à droite de la carte d'entête
+                   (encadré titre + badges, demande Romain 23/08/2026), même style que
+                   Dupliquer (btn-action-standard). -->
               <div class="flex items-center justify-between">
                 <div class="flex gap-4">
-                  <button type="button" class="btn-action-majeure" @click="builderDemarrer(formules.detailId)"><span class="track-label">Éditer la composition</span></button>
                   <button type="button" class="btn-action-standard" @click="dupliquerFormule(formules.detailId)">Dupliquer</button>
                 </div>
                 <button type="button" class="btn-action-standard" style="color:#E53935;border-bottom-color:rgba(229,57,53,0.4)" @click="supprimerFormule(formules.detailId)">Supprimer</button>
@@ -3718,21 +3796,23 @@
         </div>
 
         <!-- Liste des ingrédients -->
-        <!-- PHASE 2.2 — grille 12 → 14 colonnes : insertion d'une colonne "Unité" (2),
-             tous les autres col-span-* conservés à l'identique (4/2/2/3/1) pour ne pas
-             casser l'alignement existant. L'en-tête "Poids" n'est plus suffixé "(g)" :
-             l'unité est désormais portée par chaque ligne, pas par la colonne. -->
-        <div class="mb-2 grid grid-cols-14 gap-2 px-2 t2 uppercase text-ivoire/60">
+        <!-- PHASE PARTS (Romain 23/08/2026) — colonne "Unité" retirée (l'unité n'est plus
+             un choix : une formule s'écrit toujours en parts). Ses 2 colonnes sont
+             redistribuées à Poids (2→3) et % (2→3) ; le total reste 16, aucun autre
+             col-span ne bouge. L'en-tête "Poids" reste non suffixé : les parts sont
+             l'unité implicite de saisie, les grammes n'apparaissent qu'en sortie de
+             scaling (fiche détail). -->
+        <div class="mb-2 grid grid-cols-16 gap-2 px-2 t2 uppercase text-ivoire/60">
           <div class="col-span-4">Matière</div>
-          <div class="col-span-2">Unité</div>
-          <div class="col-span-2">Poids</div>
-          <div class="col-span-2">%</div>
+          <div class="col-span-3">Poids</div>
+          <div class="col-span-3">%</div>
           <div class="col-span-3">Flag</div>
+          <div class="col-span-2">Notes</div>
           <div class="col-span-1"></div>
         </div>
         <div class="mb-4 space-y-2">
           <template x-for="(ing, idx) in builder.ingredients" :key="idx">
-            <div class="grid grid-cols-14 gap-2 items-center p-2 bg-[#1F1329] rounded">
+            <div class="grid grid-cols-16 gap-2 items-start p-2 bg-[#1F1329] rounded">
               <div class="col-span-4 flex items-center gap-2 t1">
                 <span class="w-3 h-3 rounded-full inline-block shrink-0"
                       :style="'background-color:' + getCouleurFamille(getFamilleMatiere(getMatiereById(ing.matiere_id)))"></span>
@@ -3762,21 +3842,17 @@
                   </span>
                 </div>
               </div>
-              <!-- PHASE 2.2 — colonne Unité : le Builder n'exposait que poids_g, rendant
-                   705 ingrédients réels en 'parts' (corpus importé) invisibles et non
-                   éditables. @change appelle builderChangerUnite() qui remet EXPLICITEMENT
-                   l'ancienne valeur à null (aucune conversion g↔parts n'existe au schéma). -->
-              <div class="col-span-2">
-                <select x-model="ing.unite" @change="builderChangerUnite(ing)" class="c-input w-full">
-                  <option value="g">g</option>
-                  <option value="parts">parts</option>
-                </select>
+              <!-- PHASE PARTS (Romain 23/08/2026) — colonne Unité SUPPRIMÉE (et avec elle
+                   le <select> g/parts + builderChangerUnite) : l'unité n'est plus un choix,
+                   une formule s'écrit toujours en parts. builderDemarrer() normalise ses
+                   copies de travail en 'parts' (valeur reprise à l'identique, g ≡ parts),
+                   si bien qu'un seul champ lié à poids_parts suffit ici — plus de double
+                   <input x-show> selon l'unité. Les 2 colonnes libérées vont à Poids (2→3)
+                   et au % (2→3), la grille reste à 14. -->
+              <div class="col-span-3">
+                <input type="number" step="0.001" min="0" x-model.number="ing.poids_parts" class="w-full t1">
               </div>
-              <div class="col-span-2">
-                <input x-show="ing.unite === 'g'" type="number" step="0.001" min="0" x-model.number="ing.poids_g" class="w-full t1">
-                <input x-show="ing.unite === 'parts'" type="number" step="0.001" min="0" x-model.number="ing.poids_parts" class="w-full t1">
-              </div>
-              <div class="col-span-2 t1 text-ivoire/80" x-text="builderPourcentageIngredient(ing).toFixed(1) + '%'"></div>
+              <div class="col-span-3 t1 text-ivoire/80" x-text="builderPourcentageIngredient(ing).toFixed(1) + '%'"></div>
               <div class="col-span-3">
                 <!-- PHASE 1.4 (suite) — option "non jugé" OBLIGATOIRE : `flag: null` est une
                      valeur légitime du schéma (SCHEMA.md §2). Sans elle, un ingrédient non jugé
@@ -3794,6 +3870,12 @@
                   <option value="trop_faible">trop_faible</option>
                 </select>
               </div>
+              <!-- Notes ingrédient (demande Romain 23/08/2026) — zone de rédaction libre
+                   par matière première, distincte des notes de formule (ci-dessous). -->
+              <div class="col-span-2">
+                <textarea x-model="ing.notes" rows="1" placeholder="Notes..."
+                          class="c-input w-full t2 resize-y" style="min-height:2.25rem"></textarea>
+              </div>
               <div class="col-span-1 text-right">
                 <button type="button" @click="builderSupprimerIngredient(idx)" class="text-error hover:opacity-70 t1" title="Retirer">✕</button>
               </div>
@@ -3809,7 +3891,10 @@
           <div class="flex gap-8 t1 items-center">
             <div>
               <span class="text-ivoire/60">Poids total : </span>
-              <span x-text="builderCalculerPoidsTotalEtPourcentages().totalG.toFixed(3) + ' g'" class="font-semibold text-ivoire"></span>
+              <!-- PHASE PARTS — total unique en parts (était `.totalG` + ' g', qui
+                   n'additionnait que les grammes et affichait donc 0 sur une formule
+                   en parts). -->
+              <span x-text="builderCalculerPoidsTotalEtPourcentages().total.toFixed(3) + ' parts'" class="font-semibold text-ivoire"></span>
             </div>
             <div class="flex items-center gap-2">
               <span class="text-ivoire/60">Concentration cible :</span>
@@ -3877,15 +3962,10 @@
                 </label>
               </div>
               <input type="number" step="0.001" x-model.number="builder.scalingValue" placeholder="Valeur" class="w-full mb-4">
-              <!-- PHASE 2.2 — le scaling ne touche QUE les ingrédients en grammes
-                   (comportement conservé), mais c'était invisible : l'utilisateur pouvait
-                   croire la mise à l'échelle appliquée à 100 % de la formule. Style repris
-                   du bandeau d'avertissement ambre existant, pas un nouveau composant. -->
-              <div x-show="compterIngredientsEnParts(builder.ingredients) > 0"
-                   class="mb-4 p-3 rounded t1"
-                   style="border:1px solid rgba(255,213,79,0.4); background:rgba(255,213,79,0.15); color:#FFD54F">
-                <span x-text="'Cette formule contient ' + compterIngredientsEnParts(builder.ingredients) + ' ingrédient(s) en parts, non affecté(s) par la mise à l\'échelle.'"></span>
-              </div>
+              <!-- PHASE PARTS (Romain 23/08/2026) — bandeau ambre "N ingrédient(s) en
+                   parts, non affecté(s) par la mise à l'échelle" SUPPRIMÉ : le scaling
+                   porte désormais sur tous les ingrédients, l'exclusion qu'il signalait
+                   n'existe plus. -->
               <div class="flex gap-2">
                 <button type="button" @click="builderAppliquerScaling()" class="btn-action-majeure"><span class="track-label">Appliquer</span></button>
                 <button type="button" @click="builder.showScalingModal = false" class="btn-action-standard">Annuler</button>
@@ -4216,6 +4296,23 @@
     style="display: none; border:1px solid rgba(76,175,80,0.4)"
   >
     <span class="font-body t1" style="color:#4CAF50" x-text="'✓ ' + importToast.message"></span>
+  </div>
+
+  <!-- Toast fork externe → personnel (bas-droit, fade auto, PHASE Romain 23/08/2026) —
+       même mécanique/position que le toast import ci-dessus, déclenché par
+       forkFormuleExterneEnPersonnel() via builderDemarrer()/builderDemarrerNouvelleVersion(). -->
+  <div
+    x-show="personnelToast.visible"
+    x-transition:enter="transition ease-out duration-300"
+    x-transition:enter-start="opacity-0"
+    x-transition:enter-end="opacity-100"
+    x-transition:leave="transition ease-in duration-500"
+    x-transition:leave-start="opacity-100"
+    x-transition:leave-end="opacity-0"
+    class="fixed bottom-20 right-6 z-50 rounded-md bg-[#1F1329] px-4 py-2 shadow-lg backdrop-blur-md"
+    style="display: none; border:1px solid rgba(76,175,80,0.4)"
+  >
+    <span class="font-body t1" style="color:#4CAF50" x-text="'✓ ' + personnelToast.message"></span>
   </div>
 
   <!-- Toast conversion École -> Studio (bas-droit, fade auto, PHASE 4) -->

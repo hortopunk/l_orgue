@@ -841,9 +841,14 @@ function ecoleMethods() {
         return {
           matiere_id: i.matiere_id,
           matiere_nom: matiere ? matiere.nom : '',
-          poids_g: Math.round(i.poids_g * 1000) / 1000,
-          poids_parts: null,
-          unite: 'g',
+          // PHASE PARTS (Romain 23/08/2026) — la conversion produit des PARTS, comme
+          // toute écriture de formule depuis cette phase. Les valeurs transposées
+          // ici (getIngredientsConversionEcole) sont déjà des proportions relatives
+          // normalisées sur un total de 5, jamais des masses pesées : les étiqueter
+          // 'g' était le vrai abus de langage. Valeur inchangée, seule l'unité l'est.
+          poids_g: null,
+          poids_parts: Math.round(i.poids_g * 1000) / 1000,
+          unite: 'parts',
           // D-9 (14/08/2026) — était `'ok'` en dur. La conversion École→Studio
           // transpose des poids issus des ratios d'exercice ; elle ne dit RIEN du
           // dosage perçu. Poser `'ok'` fabriquait un jugement olfactif que Romain

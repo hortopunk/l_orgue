@@ -377,13 +377,15 @@ function orgueApp() {
       sortDesc: false,
       showBuilder: false,
       detailId: null,
-      // PHASE 6.1.13 — scaling direct sur la fiche détail (pas de mode édition
-      // préalable) : aperçu réactif pur tant que scalingValue est renseigné (aucune
-      // mutation, cf. getPoidsAfficheFiche()) ; appliquerScalingFiche() mute
-      // explicitement au clic "Appliquer" uniquement. Remis à zéro à chaque
-      // ouverture de fiche (ouvrirDetailFormule()) pour ne jamais faire fuiter un
-      // aperçu d'une formule vers une autre.
-      scalingType: 'poidsTotal', // 'ratio' | 'poidsTotal' | 'concentration' — mêmes 3 modes que le builder
+      // PHASE 6.1.13 — conversion directe sur la fiche détail (pas de mode édition
+      // préalable) : calcul réactif pur tant que scalingValue est renseigné, AUCUNE
+      // mutation possible (cf. getPoidsGrammesFiche). Remis à zéro à chaque
+      // ouverture de fiche (ouvrirDetailFormule()) pour ne jamais faire fuiter la
+      // cible d'une formule vers une autre.
+      // PHASE CONVERSION (Romain 23/08/2026) — `scalingType` SUPPRIMÉ : l'outil
+      // n'a plus qu'un seul mode (quantité à produire, en grammes), les modes
+      // `ratio` et `concentration` ayant été retirés de l'UI comme du calcul.
+      // Seule reste la quantité cible.
       scalingValue: null,
     },
 
@@ -567,6 +569,12 @@ function orgueApp() {
       visible: false,
       message: '',
     },
+    // Toast fork externe → personnel (PHASE Romain 23/08/2026, même mécanique
+    // qu'importToast : message configurable, fade auto).
+    personnelToast: {
+      visible: false,
+      message: '',
+    },
     recovery: {
       showBanner: false,
       autosaveTimestamp: null,
@@ -577,6 +585,7 @@ function orgueApp() {
     _searchDebounceTimerFormules: null,
     _toastTimer: null,
     _importToastTimer: null,
+    _personnelToastTimer: null,
     _suppressAutosaveOnce: false,
     // PHASE 1.4 — garde-fou distinct du flag ci-dessus (usage unique, fragile en cas
     // d'appels concurrents) : tant que le chargement initial n'est pas terminé, TOUTE
@@ -1306,26 +1315,20 @@ function orgueApp() {
       const formule = this.getFormuleById(formuleId);
       if (!formule || !Array.isArray(formule.ingredients) || formule.ingredients.length === 0) return [];
 
-      const totalG = formule.ingredients
-        .filter(i => i.unite === 'g')
-        .reduce((s, i) => s + (parseFloat(i.poids_g) || 0), 0);
-      const totalParts = formule.ingredients
-        .filter(i => i.unite === 'parts')
-        .reduce((s, i) => s + (parseFloat(i.poids_parts) || 0), 0);
-      const useGrams = totalG > 0;
-      const total = useGrams ? totalG : totalParts;
+      // PHASE PARTS — un seul total, tous ingrédients confondus. L'ancien code
+      // élisait le système non dominant (`useGrams`), ce qui aurait exclu des
+      // ingrédients d'une formule mixte ; la fusion g ≡ parts rend l'arbitrage
+      // sans objet.
+      const total = this.getPoidsTotalFormule(formule);
       if (total <= 0) return [];
 
       const parFamille = {};
       formule.ingredients.forEach((ing) => {
-        if (useGrams && ing.unite !== 'g') return;
-        if (!useGrams && ing.unite !== 'parts') return;
-
         const matiere = ing.matiere_id ? this.getMatiereById(ing.matiere_id) : null;
         // Même résolution de famille que builderCalculerRepartitionFamilles() (fonction
         // sœur) : getFamilleMatiere() → matiere.famille_olfactive, sinon 'Inconnue'.
         const famille = this.getFamilleMatiere(matiere);
-        const poids = useGrams ? (parseFloat(ing.poids_g) || 0) : (parseFloat(ing.poids_parts) || 0);
+        const poids = this.getPoidsIngredient(ing);
 
         if (!parFamille[famille]) parFamille[famille] = { famille, poids: 0 };
         parFamille[famille].poids += poids;
@@ -1454,51 +1457,87 @@ function orgueApp() {
       return this.getFicheTechnique(this.getMatiereById(this.matieres.detailId));
     },
 
-    // Poids total 'g' RÉEL d'une formule/accord déjà enregistré (pas le brouillon
-    // builder) — même règle que builderCalculerPoidsTotalEtPourcentages() (unités
-    // g/parts jamais mélangées, ici on ne traite que les grammes : le scaling direct
-    // sur la fiche, comme celui du builder, ne concerne que les ingrédients en 'g').
-    getPoidsTotalGrammesFormule(formule) {
-      return (formule.ingredients || [])
-        .filter(i => i.unite === 'g')
-        .reduce((s, i) => s + (parseFloat(i.poids_g) || 0), 0);
+    // =========================================================================
+    // PHASE PARTS (Romain 23/08/2026) — UNITÉ UNIQUE : g ET parts FUSIONNÉS
+    //
+    // Décision métier : une formule s'écrit TOUJOURS en parts (poids relatifs).
+    // Les grammes ne sont plus une unité de saisie — ils ne réapparaissent qu'en
+    // SORTIE, via le scaling ("convertis-moi cette formule pour 10 g").
+    //
+    // Les données existantes ne sont PAS migrées (aucun script de réécriture de
+    // data.json, écarté comme trop risqué) : `unite:'g'` et `unite:'parts'` sont
+    // simplement traités comme ÉQUIVALENTS (1 g ≡ 1 part) partout où un poids est
+    // lu. C'est exact et sans perte, parce que les deux systèmes ne servaient déjà
+    // qu'à exprimer des proportions relatives au sein d'une même formule.
+    //
+    // Vérifié sur data.json AVANT d'écrire une ligne (182 formules/accords, 4162
+    // ingrédients) : 125 formules 100 % grammes, 57 100 % parts, **0 formule
+    // mixte**, 0 unité invalide, 0 champ de poids actif à null. La fusion ne
+    // change donc AUCUN pourcentage affiché sur l'existant — l'ancien code
+    // choisissait déjà "le système dominant et ignorait l'autre", ce qui, sans
+    // aucune formule mixte, revient exactement à tout additionner.
+    //
+    // Ce que cette fusion CORRIGE au passage : le scaling ne touchait que les
+    // grammes, laissant 57 accords en parts hors de portée de la mise à l'échelle
+    // (avertissement "non affecté(s)" + mécanisme d'aperçu séparé
+    // getEquivalentGrammesParts, tous deux supprimés — devenus sans objet).
+    // =========================================================================
+
+    // Poids d'un ingrédient, quelle que soit l'unité stockée (g ≡ parts).
+    // Repli sur l'autre champ si celui désigné par `unite` est vide : les données
+    // réelles n'en contiennent aucun cas (vérifié ci-dessus), mais un import ou
+    // une saisie manuelle pourrait en produire, et lire l'un pour l'autre ne
+    // fausse aucun calcul puisque les deux sont équivalents.
+    getPoidsIngredient(ing) {
+      if (!ing) return 0;
+      const designe = ing.unite === 'parts' ? ing.poids_parts : ing.poids_g;
+      const valeur = parseFloat(designe);
+      if (Number.isFinite(valeur)) return valeur;
+      const autre = ing.unite === 'parts' ? ing.poids_g : ing.poids_parts;
+      const repli = parseFloat(autre);
+      return Number.isFinite(repli) ? repli : 0;
     },
 
-    // PHASE 2.2 — compte les ingrédients exprimés en 'parts' d'une liste donnée.
-    // Primitive unique volontairement prise sur `ingredients` (et non sur une
-    // formule) pour servir LES DEUX outils de scaling sans duplication : le
-    // brouillon du Builder (builder.ingredients) et une formule enregistrée
-    // (formule.ingredients). Sert l'avertissement "non affecté par la mise à
-    // l'échelle" — le scaling ne touche que les grammes (règle conservée telle
-    // quelle, cf. appliquerScalingFiche/builderAppliquerScaling), mais elle était jusqu'ici
-    // invisible : l'utilisateur croyait le scaling appliqué à 100 % de la formule.
-    compterIngredientsEnParts(ingredients) {
-      return (ingredients || []).filter(i => i.unite === 'parts').length;
+    // Somme des poids d'une liste d'ingrédients (primitive commune au Builder,
+    // qui travaille sur `builder.ingredients`, et aux formules enregistrées).
+    getPoidsTotalIngredients(ingredients) {
+      return (ingredients || []).reduce((somme, ing) => somme + this.getPoidsIngredient(ing), 0);
     },
 
-    // PHASE 2.2 — bascule d'unité d'un ingrédient dans le Builder. Décision
-    // EXPLICITE (SCHEMA.md NOTES CRITIQUES, "unités mixtes") : aucun facteur de
-    // conversion g↔parts n'existe dans le schéma et il serait faux d'en inventer un
-    // (les parts sont un système de RATIO, les grammes une masse absolue). On remet
-    // donc l'ancienne valeur à null plutôt que de la convertir ou de la laisser
-    // traîner — sinon un aller-retour d'unité ferait silencieusement réapparaître
-    // une valeur que l'utilisateur croyait abandonnée.
-    // `ing.unite` porte déjà la NOUVELLE unité quand cette fonction est appelée
-    // (@change, après écriture de x-model) : on annule donc l'autre champ.
-    builderChangerUnite(ing) {
-      if (ing.unite === 'g') {
-        ing.poids_parts = null;
-      } else {
-        ing.poids_g = null;
-      }
+    // Poids total RÉEL d'une formule/accord déjà enregistré (pas le brouillon
+    // builder). Remplace getPoidsTotalGrammesFormule() + getPoidsTotalPartsFormule(),
+    // qui séparaient les deux systèmes.
+    getPoidsTotalFormule(formule) {
+      return this.getPoidsTotalIngredients(formule && formule.ingredients);
     },
 
-    // PHASE 2.1 — miroir de getPoidsTotalGrammesFormule() côté 'parts', pour
-    // getPourcentageIngredient() ci-dessous (jamais de mélange g/parts).
-    getPoidsTotalPartsFormule(formule) {
-      return (formule.ingredients || [])
-        .filter(i => i.unite === 'parts')
-        .reduce((s, i) => s + (parseFloat(i.poids_parts) || 0), 0);
+    // COPIE d'un ingrédient normalisée en 'parts'. Appliquée aux copies de travail
+    // du Builder (builderDemarrer / builderDemarrerNouvelleVersion), JAMAIS à
+    // l'objet stocké : la bascule n'atteint data.json qu'à la sauvegarde explicite
+    // de la formule, et seulement pour celle que l'utilisateur a réellement
+    // ouverte. C'est ce qui tient l'engagement "aucune migration de masse" tout en
+    // garantissant qu'une formule éditée repart en parts. La VALEUR est reprise
+    // telle quelle (g ≡ parts) : la conversion est un simple changement
+    // d'étiquette, jamais un recalcul.
+    _ingredientEnParts(ing) {
+      return {
+        ...ing,
+        unite: 'parts',
+        poids_parts: this.getPoidsIngredient(ing),
+        poids_g: null,
+      };
+    },
+
+    // Écrit un poids sur un ingrédient en respectant l'unité déjà stockée : le
+    // Builder normalise ses copies en 'parts' (builderDemarrer), mais la fiche
+    // détail édite l'objet réel, dont l'unité d'origine est conservée tant que la
+    // formule n'est pas repassée par le Builder — g ≡ parts, la valeur saisie est
+    // donc la même dans les deux cas.
+    setPoidsIngredient(ing, valeur) {
+      if (!ing) return;
+      const nombre = nombreBorne(valeur, 0, undefined, 0);
+      if (ing.unite === 'parts') ing.poids_parts = nombre;
+      else ing.poids_g = nombre;
     },
 
     // PHASE 2.1 — pourcentage RÉEL d'un ingrédient, recalculé à l'affichage depuis
@@ -1509,142 +1548,67 @@ function orgueApp() {
     // réutilisée ici pour un accord/formule déjà enregistré (this.builder.ingredients
     // → formule.ingredients) plutôt que réécrite.
     getPourcentageIngredient(ing, formule) {
-      if (ing.unite === 'g') {
-        const total = this.getPoidsTotalGrammesFormule(formule);
-        return total > 0 ? ((parseFloat(ing.poids_g) || 0) / total) * 100 : 0;
-      }
-      const total = this.getPoidsTotalPartsFormule(formule);
-      return total > 0 ? ((parseFloat(ing.poids_parts) || 0) / total) * 100 : 0;
+      const total = this.getPoidsTotalFormule(formule);
+      return total > 0 ? (this.getPoidsIngredient(ing) / total) * 100 : 0;
     },
 
     // Ratio de scaling pour la fiche détail (6.1.13), même formule que
     // builderCalculerScaling() mais appliquée à une formule réelle (getFormuleById)
     // plutôt qu'au brouillon builder — fonction PURE, aucune mutation.
+    // Facteur de conversion parts → grammes : rapport entre la quantité que
+    // l'utilisateur veut produire et le total en parts de la formule.
+    // Ex. 2+1+1 = 4 parts, cible 8 g → ratio 2 → 4 g / 2 g / 2 g.
+    // PHASE CONVERSION (Romain 23/08/2026) — les modes `ratio` et `concentration`
+    // ont été retirés : sur des poids relatifs, multiplier ne change pas la
+    // formule (2/1/1 ×2 = 4/2/2) et une concentration ne pose aucune masse à
+    // peser. Il ne reste que le seul geste qui produise un résultat pesable.
     getRatioScalingFiche(formule) {
-      const valeur = parseFloat(this.formules.scalingValue);
-      if (isNaN(valeur)) return 1;
-      const totalG = this.getPoidsTotalGrammesFormule(formule);
-      if (this.formules.scalingType === 'ratio') return valeur;
-      if (this.formules.scalingType === 'poidsTotal') return totalG > 0 ? valeur / totalG : 1;
-      if (this.formules.scalingType === 'concentration') {
-        const concentrationActuelle = parseFloat(formule.concentration_cible_pct) || valeur;
-        return concentrationActuelle > 0 ? valeur / concentrationActuelle : 1;
-      }
-      return 1;
+      const cible = parseFloat(this.formules.scalingValue);
+      if (isNaN(cible)) return 1;
+      const total = this.getPoidsTotalFormule(formule);
+      return total > 0 ? cible / total : 1;
     },
 
-    // true si une valeur de scaling exploitable est saisie — sert à afficher
-    // l'aperçu (ingrédients recalculés) uniquement quand pertinent, cf. 6.1.13
-    // "voir les ingrédients recalculés en direct".
+    // true si une quantité cible exploitable est saisie — commande l'affichage de
+    // la colonne "Poids (g)" et de la ligne "Total à peser".
     scalingFicheActif() {
       const v = this.formules.scalingValue;
       return v !== null && v !== '' && !isNaN(parseFloat(v));
     },
 
-    // Poids affiché d'un ingrédient sur la fiche détail : APERÇU réactif pur tant
-    // que scalingValue est renseigné (aucune écriture dans formule.ingredients ici),
-    // poids réel sinon. Seuls les ingrédients en grammes sont concernés (même règle
-    // que le builder — le scaling ne touche jamais les ingrédients en 'parts').
-    getPoidsAfficheFiche(ing, formule) {
-      // PHASE 7.8 (D-12) — un ingrédient en `parts` affichait **0** : la fonction ne
-      // lisait que `poids_g`, qui vaut `null` par construction sur ces ingrédients
-      // (builderChangerUnite annule l'autre champ). Bug d'affichage PRÉEXISTANT,
-      // trouvé en vérifiant le rendu réel de l'aperçu pesé — il touchait les 56
-      // accords en parts (soit 97% des accords), dont toute la colonne Poids
-      // affichait 0. Le scaling ne s'applique jamais aux parts (règle inchangée),
-      // donc la valeur est rendue telle quelle, sans ratio.
-      if (ing.unite === 'parts') return parseFloat(ing.poids_parts) || 0;
-      const poids = parseFloat(ing.poids_g) || 0;
-      if (ing.unite !== 'g' || !this.scalingFicheActif()) return poids;
+    // POIDS EN GRAMMES à peser pour un ingrédient, compte tenu de la quantité
+    // totale visée. VISUALISATION PURE (Romain 23/08/2026) : cette valeur n'est
+    // jamais enregistrée, jamais écrite dans la formule — elle répond seulement à
+    // "combien dois-je peser de cette matière pour produire N g ?". La donnée, ce
+    // sont les parts (colonne voisine), et elles ne bougent pas.
+    // Retourne `null` (et non 0) quand aucune cible n'est saisie : le template
+    // affiche alors "—", pour qu'une case vide ne puisse pas se lire comme un poids
+    // de zéro.
+    getPoidsGrammesFiche(ing, formule) {
+      if (!this.scalingFicheActif()) return null;
       const ratio = this.getRatioScalingFiche(formule);
-      if (!isFinite(ratio) || ratio <= 0) return poids;
-      return Math.round(poids * ratio * 1000) / 1000;
+      if (!isFinite(ratio) || ratio <= 0) return null;
+      return Math.round(this.getPoidsIngredient(ing) * ratio * 1000) / 1000;
     },
 
-    // PHASE 7.8 (D-12) — ÉQUIVALENT EN GRAMMES d'un ingrédient exprimé en `parts`.
-    // Audit 21/08/2026 : D-12 ("scaling ACCORDS en erreur") n'était PAS un bug — il
-    // n'existe qu'UNE fonction de scaling, collection-agnostique. 56/58 accords sont
-    // en `parts` contre 0/123 formules : c'est l'UNITÉ qui décide, jamais la
-    // collection (preuve : l'accord "Accord Thé Vert TV 1", en grammes, scale
-    // normalement). Le vrai manque était qu'aucun des 3 modes ne servait un accord
-    // en parts.
-    // Ce que fait cette fonction : répond à "pèse-moi 50 g de cet accord". Elle
-    // n'invente AUCUN facteur de conversion g↔parts (SCHEMA.md NOTES CRITIQUES en
-    // interdit un) — c'est le POIDS TOTAL CIBLE saisi par l'utilisateur qui fournit
-    // le facteur, et lui seul. D'où la restriction au mode `poidsTotal` : en mode
-    // `ratio`, multiplier des parts est un non-sens (3:1 ×2 = 6:2, même ratio) ; en
-    // mode `concentration`, aucune masse absolue n'est posée.
-    // APERÇU PUR — 0 mutation, `unite` n'est jamais changé, rien n'est enregistré
-    // (option B validée par Romain 21/08/2026 ; la matérialisation persistante a été
-    // écartée : elle détruirait le caractère de référence des 46 accords de
-    // bibliothèque). `appliquerScalingFiche()` reste donc inchangée et continue de
-    // n'écrire que les grammes.
-    // Retourne `null` (et non 0) quand l'équivalence n'a pas de sens : l'appelant
-    // distingue ainsi "pas d'équivalent à afficher" de "équivalent nul".
-    getEquivalentGrammesParts(ing, formule) {
-      if (!ing || ing.unite !== 'parts') return null;
-      if (!this.apercuPartsEnGrammesActif(formule)) return null;
-      const cible = parseFloat(this.formules.scalingValue);
-      const totalParts = this.getPoidsTotalPartsFormule(formule);
-      const part = parseFloat(ing.poids_parts) || 0;
-      return Math.round((part / totalParts) * cible * 1000) / 1000;
+    // Total effectivement pesé = somme des poids convertis. Recalculé depuis les
+    // lignes plutôt que repris tel quel de la cible saisie : c'est ainsi la SOMME
+    // AFFICHÉE qui est montrée, arrondis par ingrédient compris, donc jamais un
+    // total qui contredirait la colonne juste au-dessus.
+    getPoidsTotalGrammesFiche(formule) {
+      if (!this.scalingFicheActif()) return null;
+      const somme = (formule.ingredients || [])
+        .reduce((s, ing) => s + (this.getPoidsGrammesFiche(ing, formule) || 0), 0);
+      return Math.round(somme * 1000) / 1000;
     },
 
-    // Vrai quand l'aperçu parts→grammes ci-dessus s'applique à cette formule : mode
-    // "Poids total cible (g)", valeur exploitable et strictement positive, et au
-    // moins une part à répartir. Sert aussi à l'affichage (total, avertissement).
-    apercuPartsEnGrammesActif(formule) {
-      if (this.formules.scalingType !== 'poidsTotal' || !this.scalingFicheActif()) return false;
-      const cible = parseFloat(this.formules.scalingValue);
-      return isFinite(cible) && cible > 0 && this.getPoidsTotalPartsFormule(formule) > 0;
-    },
-
-    // Nouveau poids total 'g' en aperçu (même principe que getPoidsAfficheFiche,
-    // pour afficher "Nouveau total : X g" pendant la saisie sans rien enregistrer).
-    // PHASE 7.8 (D-12) — sur une formule SANS aucun gramme (cas des 56 accords en
-    // parts), le total réel vaut 0 et afficherait "0 g" pendant qu'on lit des
-    // équivalents non nuls juste au-dessus. Dans ce seul cas, l'aperçu vaut la cible
-    // saisie — c'est la définition même du mode "poids total cible".
-    getPoidsTotalApercuFiche(formule) {
-      const totalReel = this.getPoidsTotalGrammesFormule(formule);
-      if (!this.scalingFicheActif()) return totalReel;
-      if (totalReel === 0 && this.apercuPartsEnGrammesActif(formule)) {
-        return Math.round(parseFloat(this.formules.scalingValue) * 1000) / 1000;
-      }
-      const ratio = this.getRatioScalingFiche(formule);
-      if (!isFinite(ratio) || ratio <= 0) return totalReel;
-      return Math.round(totalReel * ratio * 1000) / 1000;
-    },
-
-    // Applique le scaling pour de vrai (6.1.13) : SEULE mutation réelle du
-    // mécanisme, déclenchée exclusivement par un clic explicite sur "Appliquer" —
-    // taper une valeur dans le champ ne fait qu'un aperçu (getPoidsAfficheFiche
-    // ci-dessus), jamais d'écriture. Recalcule aussi poids_total_cible_g pour que la
-    // fiche enregistrée reste cohérente avec ses ingrédients réels, pas seulement
-    // avec la valeur affichée à l'écran.
-    // PHASE 4.5 (C.5) — le snapshot `repartition_familles` n'est plus écrit ici :
-    // champ write-only supprimé du schéma, l'affichage passe intégralement par
-    // _calculerRepartitionFamillesParId() à la volée.
-    appliquerScalingFiche(formuleId) {
-      const formule = this.getFormuleById(formuleId);
-      if (!formule || !this.scalingFicheActif()) return;
-      const ratio = this.getRatioScalingFiche(formule);
-      if (!isFinite(ratio) || ratio <= 0) return;
-
-      if (this.formules.scalingType === 'concentration') {
-        formule.concentration_cible_pct = parseFloat(this.formules.scalingValue);
-      }
-      (formule.ingredients || []).forEach((ing) => {
-        if (ing.unite === 'g') {
-          ing.poids_g = Math.round((parseFloat(ing.poids_g) || 0) * ratio * 1000) / 1000;
-        }
-      });
-      formule.poids_total_cible_g = this.getPoidsTotalGrammesFormule(formule) || null;
-      formule.modifie_le = dateISOMaintenant();
-      this.hasUnsavedChanges = true;
-
-      this.formules.scalingValue = null;
-    },
+    // PHASE CONVERSION (Romain 23/08/2026) — `appliquerScalingFiche()` SUPPRIMÉE
+    // avec le bouton "Appliquer" qui l'appelait (son seul point d'entrée). Elle
+    // écrivait le résultat du calcul DANS la formule, ce que la règle posée avec
+    // les colonnes Part/Poids interdit désormais : le poids en grammes est une
+    // visualisation ("voilà ce qu'il faut peser"), jamais une donnée enregistrée.
+    // La conversion est donc devenue une calculatrice pure — 0 écriture possible,
+    // donc aucun moyen d'écraser accidentellement les parts d'une formule.
 
     getAllTags() {
       const tags = new Set();
@@ -1948,48 +1912,74 @@ function orgueApp() {
       this.formules.detailId = this.ajouterFormula(copie).id;
     },
 
+    // PHASE (Romain 23/08/2026) — un accord/formule EXTERNE (origin:'bibliotheque')
+    // n'est jamais édité en place : builderDemarrer() détecte ce cas et fork
+    // silencieusement une copie personnelle via cette fonction AVANT d'ouvrir le
+    // builder sur la copie, jamais sur l'original. Squelette identique à
+    // dupliquerFormule() (nouvelle mère : parent_id/version_label réinitialisés,
+    // snapshot École effacé, ingredients clonés en profondeur), 3 différences :
+    // (1) pas de suffixe "(copie)" — cette copie EST la version personnelle de
+    // l'utilisateur, pas un doublon nommé comme tel ; (2) origin forcé
+    // 'personnelle' (le spread `...source` aurait sinon recopié 'bibliotheque') ;
+    // (3) `duplique_de_id` posé sur la copie ET `duplique_vers_ids` (tableau,
+    // append-only — un même externe peut être forké plusieurs fois si l'utilisateur
+    // revient dessus) pour la navigation croisée "grand-mère" ↔ "petite-fille"
+    // (index.html, fiche détail). Ne modifie JAMAIS le contenu (ingredients, nom,
+    // statut...) de l'externe — seule duplique_vers_ids y est ajoutée.
+    forkFormuleExterneEnPersonnel(id) {
+      const { objet: source, collection } = this._localiserFormule(id);
+      if (!source || !collection) return null;
+
+      const copie = {
+        ...source,
+        id: genererUUID(),
+        parent_id: null,
+        version_label: null,
+        est_version_active: true,
+        origin: 'personnelle',
+        duplique_de_id: source.id,
+        ingredients: (source.ingredients || []).map(ing => ({ ...ing })),
+        cree_le: dateISOMaintenant(),
+        modifie_le: dateISOMaintenant(),
+        origine_ecole: null,
+        methode_ecole: null,
+        conclusion_ecole: null,
+      };
+      const inseree = this.ajouterFormula(copie);
+
+      if (!Array.isArray(source.duplique_vers_ids)) source.duplique_vers_ids = [];
+      source.duplique_vers_ids.push(inseree.id);
+      this.hasUnsavedChanges = true;
+
+      return inseree;
+    },
+
     // =========================================================================
     // 6. === BUILDER : AUTO-CALCULS ===
     // =========================================================================
 
-    // Poids total groupé PAR UNITÉ. Grammes et parts ne sont jamais additionnés
-    // ensemble (aucun facteur de conversion défini dans le schéma — cf. SCHEMA.md,
-    // notes critiques "unités mixtes") : chaque ingrédient contribue uniquement au
-    // total de sa propre unité.
+    // PHASE PARTS — poids total du brouillon, toutes lignes confondues (g ≡ parts).
+    // Remplace l'ancien couple { totalG, totalParts } : le Builder ne saisit plus
+    // qu'en parts, et les formules encore stockées en grammes comptent à
+    // l'identique. Retourne `{ total }` ; l'ancienne clé `totalG` a disparu (seuls
+    // appelants mis à jour : index.html + les 3 fonctions ci-dessous).
     builderCalculerPoidsTotalEtPourcentages() {
-      const totalG = this.builder.ingredients
-        .filter(i => i.unite === 'g')
-        .reduce((s, i) => s + (parseFloat(i.poids_g) || 0), 0);
-      const totalParts = this.builder.ingredients
-        .filter(i => i.unite === 'parts')
-        .reduce((s, i) => s + (parseFloat(i.poids_parts) || 0), 0);
-      return { totalG, totalParts };
+      return { total: this.getPoidsTotalIngredients(this.builder.ingredients) };
     },
 
-    // % d'un ingrédient, relatif au total de SA propre unité (g ou parts) — jamais
-    // mélangé avec l'autre système.
+    // % d'un ingrédient, relatif au poids total du brouillon.
     builderPourcentageIngredient(ing) {
-      const { totalG, totalParts } = this.builderCalculerPoidsTotalEtPourcentages();
-      if (ing.unite === 'g') {
-        return totalG > 0 ? ((parseFloat(ing.poids_g) || 0) / totalG) * 100 : 0;
-      }
-      return totalParts > 0 ? ((parseFloat(ing.poids_parts) || 0) / totalParts) * 100 : 0;
+      const { total } = this.builderCalculerPoidsTotalEtPourcentages();
+      return total > 0 ? (this.getPoidsIngredient(ing) / total) * 100 : 0;
     },
 
-    // Répartition par famille olfactive, pour affichage visuel (bar chart). Utilise
-    // le système d'unité dominant (grammes si totalG > 0, sinon parts) : les deux
-    // systèmes ne sont jamais mélangés dans une même répartition.
+    // Répartition par famille olfactive, pour affichage visuel (bar chart).
     builderCalculerRepartitionFamilles() {
-      const { totalG, totalParts } = this.builderCalculerPoidsTotalEtPourcentages();
-      const useGrams = totalG > 0;
-      const total = useGrams ? totalG : totalParts;
+      const { total } = this.builderCalculerPoidsTotalEtPourcentages();
       if (total <= 0) return [];
 
       const parFamille = {};
       this.builder.ingredients.forEach(ing => {
-        if (useGrams && ing.unite !== 'g') return;
-        if (!useGrams && ing.unite !== 'parts') return;
-
         const matiere = ing.matiere_id ? this.getMatiereById(ing.matiere_id) : null;
         // Même résolution de famille que _calculerRepartitionFamillesParId() (fonction
         // sœur) : getFamilleMatiere() → matiere.famille_olfactive, sinon 'Inconnue'.
@@ -2000,7 +1990,7 @@ function orgueApp() {
         // couleur change ici — la répartition (familles, poids, %) est inchangée.
         const famille = this.getFamilleMatiere(matiere);
         const couleur = this.getCouleurFamille(famille);
-        const poids = useGrams ? (parseFloat(ing.poids_g) || 0) : (parseFloat(ing.poids_parts) || 0);
+        const poids = this.getPoidsIngredient(ing);
 
         if (!parFamille[famille]) {
           parFamille[famille] = { famille, couleur, poids: 0 };
@@ -2019,10 +2009,10 @@ function orgueApp() {
       const valeur = parseFloat(scalingValue);
       if (isNaN(valeur)) return 1;
 
-      const { totalG } = this.builderCalculerPoidsTotalEtPourcentages();
+      const { total } = this.builderCalculerPoidsTotalEtPourcentages();
 
       if (scalingType === 'ratio') return valeur;
-      if (scalingType === 'poidsTotal') return totalG > 0 ? valeur / totalG : 1;
+      if (scalingType === 'poidsTotal') return total > 0 ? valeur / total : 1;
       if (scalingType === 'concentration') {
         const concentrationActuelle = parseFloat(this.builder.concentration_cible_pct) || valeur;
         return concentrationActuelle > 0 ? valeur / concentrationActuelle : 1;
@@ -2030,8 +2020,8 @@ function orgueApp() {
       return 1;
     },
 
-    // Applique le scaling : recalcule tous les poids_g (ingrédients en 'g' uniquement
-    // — le scaling en grammes ne concerne pas les ingrédients exprimés en 'parts').
+    // Applique le scaling au brouillon. PHASE PARTS — porte sur TOUS les
+    // ingrédients (avant : les grammes seuls, cf. appliquerScalingFiche).
     builderAppliquerScaling() {
       const ratio = this.builderCalculerScaling(this.builder.scalingType, this.builder.scalingValue);
       if (isNaN(parseFloat(this.builder.scalingValue))) return;
@@ -2041,9 +2031,7 @@ function orgueApp() {
       }
 
       this.builder.ingredients.forEach(ing => {
-        if (ing.unite === 'g') {
-          ing.poids_g = Math.round((parseFloat(ing.poids_g) || 0) * ratio * 1000) / 1000;
-        }
+        this.setPoidsIngredient(ing, Math.round(this.getPoidsIngredient(ing) * ratio * 1000) / 1000);
       });
 
       this.builder.showScalingModal = false;
@@ -2067,13 +2055,17 @@ function orgueApp() {
       this.builder.ingredients.push({
         matiere_id: matiereId || null,
         matiere_nom: matiere ? matiere.nom : (originalReference || ''),
-        poids_g: 0,
-        poids_parts: null,
-        unite: 'g',
+        // PHASE PARTS — tout nouvel ingrédient naît en 'parts' : une formule
+        // s'écrit désormais toujours en poids relatifs, les grammes n'existent
+        // plus qu'en sortie de scaling.
+        poids_g: null,
+        poids_parts: 0,
+        unite: 'parts',
         // PHASE 1.4 (suite) — un ingrédient qu'on vient d'ajouter n'a pas encore été
         // senti : il naît "non jugé" (null), pas "ok". Alignement avec
         // builderSauvegarder() (`i.flag ?? null`) et SCHEMA.md §2.
         flag: null,
+        notes: '',
         original_reference: originalReference || null,
         is_alias: false,
         alias_reason: 'none',
@@ -2136,8 +2128,22 @@ function orgueApp() {
         return;
       }
 
-      const f = this.getFormuleById(formulaId);
+      let f = this.getFormuleById(formulaId);
       if (!f) return;
+
+      // PHASE (Romain 23/08/2026) — "Éditer la composition" sur un EXTERNE ne
+      // l'édite jamais en place : fork silencieux vers une copie personnelle
+      // (forkFormuleExterneEnPersonnel), toast de confirmation, et c'est CETTE
+      // copie qui s'ouvre dans le builder ci-dessous (`f` réassigné). detailId
+      // suit le fork : à la fermeture du builder, la fiche affichée en arrière-
+      // plan est la copie personnelle, pas l'externe périmé pour cette édition.
+      if (f.origin === 'bibliotheque') {
+        const fork = this.forkFormuleExterneEnPersonnel(f.id);
+        if (!fork) return;
+        f = fork;
+        this.formules.detailId = fork.id;
+        this.afficherToastPersonnel(`Enregistré comme personnel — ${fork.nom}`);
+      }
 
       this.builder.editingId = f.id;
       this.builder.parentId = f.parent_id;
@@ -2148,7 +2154,7 @@ function orgueApp() {
       this.builder.notes = f.notes || '';
       this.builder.version_label = f.version_label || '';
       this.builder.concentration_cible_pct = f.concentration_cible_pct ?? null;
-      this.builder.ingredients = (f.ingredients || []).map(i => ({ ...i }));
+      this.builder.ingredients = (f.ingredients || []).map(i => this._ingredientEnParts(i));
       // PHASE 6.1.12 — le builder est un overlay plein écran (fixed inset-0) qui
       // recouvre déjà tout, y compris la fiche détail désormais en page entière :
       // plus besoin de masquer une "modale détail" sous-jacente (elle n'existe
@@ -2161,8 +2167,22 @@ function orgueApp() {
     // version_label, SCHEMA.md section 2). Démarre une nouvelle version d'un
     // accord/formule existant, en repartant de sa version active (ou de la mère).
     builderDemarrerNouvelleVersion(parentId) {
-      const parent = this.getFormuleById(parentId);
+      let parent = this.getFormuleById(parentId);
       if (!parent) return;
+
+      // PHASE (Romain 23/08/2026) — même règle que builderDemarrer() : une lignée
+      // EXTERNE ne reçoit jamais de version directement (la filiation ne
+      // s'applique qu'aux personnels). Si la mère est externe, fork silencieux
+      // d'abord — la nouvelle version se crée alors DANS la lignée personnelle
+      // forkée, jamais sur l'externe original, qui reste intact.
+      if (parent.origin === 'bibliotheque') {
+        const fork = this.forkFormuleExterneEnPersonnel(parent.id);
+        if (!fork) return;
+        parent = fork;
+        parentId = fork.id;
+        this.formules.detailId = fork.id;
+        this.afficherToastPersonnel(`Enregistré comme personnel — ${fork.nom}`);
+      }
 
       const versions = this.getVersions(parentId);
       const base = versions.find(v => v.est_version_active) || parent;
@@ -2171,10 +2191,14 @@ function orgueApp() {
       this.builder.parentId = parentId;
       this.builder.nom = parent.nom;
       this.builder.type = parent.type;
-      this.builder.origin = parent.origin;
+      // PHASE (Romain 23/08/2026) — toute version fille est TOUJOURS personnelle
+      // ("si je modifie une formule/accord cela revient à y mettre ma touche
+      // personnelle") : plus d'héritage de `parent.origin` (de toute façon déjà
+      // 'personnelle' à ce stade — la branche ci-dessus vient de le garantir).
+      this.builder.origin = 'personnelle';
       this.builder.statut = 'brouillon';
       this.builder.concentration_cible_pct = base.concentration_cible_pct ?? null;
-      this.builder.ingredients = (base.ingredients || []).map(i => ({ ...i }));
+      this.builder.ingredients = (base.ingredients || []).map(i => this._ingredientEnParts(i));
       this.builder.version_label = this._prochainLabelVersion(versions);
 
       this.formules.showBuilder = true;
@@ -2219,7 +2243,7 @@ function orgueApp() {
         return { ok: false, erreur: 'Origine invalide (personnelle ou bibliotheque attendue).' };
       }
 
-      const { totalG } = this.builderCalculerPoidsTotalEtPourcentages();
+      const { total: totalPoids } = this.builderCalculerPoidsTotalEtPourcentages();
       // PHASE 4.5 (C.5) — le snapshot `repartition_familles` n'est plus calculé ni
       // écrit ici. builderCalculerRepartitionFamilles() reste utilisée par l'aperçu
       // du builder lui-même (index.html, appelée directement depuis PHASE 8.3).
@@ -2228,16 +2252,23 @@ function orgueApp() {
       // négatif (ex. saisie "-5") n'entrait pas dans la même famille de bug que le
       // texte/vide (déjà couverts par `||0`), mais restait tel quel en base — `-5||0`
       // est truthy, donc jamais remplacé par le défaut.
+      // PHASE PARTS — tout ce qui sort du Builder est enregistré en 'parts', sans
+      // exception ni option : c'est le seul endroit où une formule existante en
+      // grammes bascule réellement en base, et uniquement parce que l'utilisateur
+      // vient de l'éditer et de la sauvegarder. La valeur est reprise à
+      // l'identique (g ≡ parts) — bascule d'étiquette, jamais de recalcul, donc
+      // aucun risque de dérive numérique sur les 125 formules encore en grammes.
       const ingredients = this.builder.ingredients.map(i => ({
         matiere_id: i.matiere_id || null,
         matiere_nom: i.matiere_nom || '',
-        poids_g: i.unite === 'g' ? nombreBorne(i.poids_g, 0, undefined, 0) : null,
-        poids_parts: i.unite === 'parts' ? nombreBorne(i.poids_parts, 0, undefined, 0) : null,
-        unite: UNITES_VALIDES.includes(i.unite) ? i.unite : 'g',
+        poids_g: null,
+        poids_parts: nombreBorne(this.getPoidsIngredient(i), 0, undefined, 0),
+        unite: 'parts',
         // PHASE 1.4 (décision Romain 12/08/2026) — plus de défaut "ok" imposé : un
         // ingrédient sans jugement olfactif explicite reste `null` ("non jugé"),
         // jamais faussement "ok". Cf. SCHEMA.md §2, valeurs de `flag`.
         flag: i.flag ?? null,
+        notes: i.notes || '',
         // D-5 — diagnostic d'import PRÉSERVÉ s'il existe, jamais CRÉÉ s'il est
         // absent : le champ est optionnel (SCHEMA.md §2) et le poser à null
         // partout ajouterait une clé aux 4145 ingrédients existants, c'est-à-dire
@@ -2261,7 +2292,10 @@ function orgueApp() {
         // une création, l'objet n'a simplement jamais cette clé.
         statut: this.builder.statut,
         ingredients,
-        poids_total_cible_g: totalG > 0 ? totalG : null,
+        // PHASE PARTS — porte désormais le total en PARTS. Le nom du champ (suffixe
+        // `_g`) est conservé tel quel : le renommer imposerait une migration de
+        // data.json, exactement ce que cette phase s'interdit (cf. SCHEMA.md).
+        poids_total_cible_g: totalPoids > 0 ? totalPoids : null,
         concentration_cible_pct: this.builder.concentration_cible_pct,
         notes: this.builder.notes || '',
         score_compatibilite: null,
@@ -3805,6 +3839,15 @@ function orgueApp() {
       this.importToast.visible = true;
       clearTimeout(this._importToastTimer);
       this._importToastTimer = setTimeout(() => { this.importToast.visible = false; }, 2500);
+    },
+
+    // Toast '✓ Enregistré comme personnel' (PHASE Romain 23/08/2026) — même
+    // mécanique que afficherToastImport, déclenché par forkFormuleExterneEnPersonnel().
+    afficherToastPersonnel(message) {
+      this.personnelToast.message = message;
+      this.personnelToast.visible = true;
+      clearTimeout(this._personnelToastTimer);
+      this._personnelToastTimer = setTimeout(() => { this.personnelToast.visible = false; }, 2500);
     },
 
     importerMatieresPremières(jsonData) {
