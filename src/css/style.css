@@ -110,7 +110,7 @@ body.font-body {
   background: linear-gradient(135deg, #2D1B3D 0%, #453052 50%, #2D1B3D 100%);
   color: var(--color-text-primary);
   font-family: var(--font-body), Georgia, serif;
-  font-size: 0.8125rem; /* 13px @ 16px base — PHASE 1.2.3 */
+  font-size: 0.75rem; /* 12px @ 16px base — nomenclature t2, PHASE 8 */
   /* PHASE 5.1 — respiration : 1.6 → 1.7 (DESIGN.md ne fige pas cette valeur,
      contrairement à la palette/aux radius/aux transitions). Letter-spacing body
      volontairement laissé à 0 (DESIGN.md 3.3 "Body" l'exige explicitement) :
@@ -149,8 +149,8 @@ body.font-body {
    Statut de chaque ligne ci-dessous, confirmé par test DOM réel (audit 5.17bis, retrait isolé de chaque ligne en mémoire) : */
 body h1 {                      font-weight: 400; }  /* Balise <h1> sert le niveau visuel H0 (144px, `.h1-accueil`). **font-size RETIRÉ (5.17)** : il valait 3.5rem/56px, taille absente de la nomenclature §3.3 et sans aucun porteur — l'unique <h1> de l'app porte `.h1-accueil` (9rem/144px, spécificité de classe) qui l'a toujours écrasé. Seule la graisse reste, comme filet contre le preflight Tailwind. */
 body h2 { font-size: 2.625rem; font-weight: 400; }  /* Balise <h2> sert le niveau visuel H1 (42px) — PAS H2. Vitale : 11 porteurs réels, aucune classe de secours. Retirer cette ligne fait chuter le titre de page à 13px. */
-body h3 { font-size: 1.25rem;  font-weight: 600; }  /* Balise <h3> sert le niveau visuel H3 (20px) sur 10 porteurs nus, et H2 (22px, via `.c-titre-element`) sur 4 autres. Mixte-vitale : nécessaire pour les 10 porteurs nus (retirer la ligne les fait chuter à 13px) ; redondante pour les 4 porteurs `.c-titre-element`, dont la classe redéclare elle-même taille ET graisse à spécificité supérieure. */
-body h4 { font-size: 1.125rem; font-weight: 600; }  /* Balise <h4> sert le niveau visuel H4 (18px) sur 39 porteurs nus, et H2 (22px, via `.c-card-nom`) sur 3 autres. Mixte-vitale : nécessaire pour les 39 porteurs nus (retirer la ligne les fait chuter à 13px) ; pour les 3 porteurs `.c-card-nom`, la taille est protégée par la classe mais PAS la graisse (`.c-card-nom` ne déclarait que font-size — désormais corrigé en dur dans components.css, PHASE 5 BLOC 3bis). */
+body h3 { font-size: 1.375rem;  font-weight: 600; }  /* Balise <h3> sert le niveau visuel H3 (20px) sur 10 porteurs nus, et H2 (22px, via `.c-titre-element`) sur 4 autres. Mixte-vitale : nécessaire pour les 10 porteurs nus (retirer la ligne les fait chuter à 13px) ; redondante pour les 4 porteurs `.c-titre-element`, dont la classe redéclare elle-même taille ET graisse à spécificité supérieure. */
+body h4 { font-size: 1.25rem; font-weight: 600; }  /* Balise <h4> sert le niveau visuel H4 (18px) sur 39 porteurs nus, et H2 (22px, via `.c-card-nom`) sur 3 autres. Mixte-vitale : nécessaire pour les 39 porteurs nus (retirer la ligne les fait chuter à 13px) ; pour les 3 porteurs `.c-card-nom`, la taille est protégée par la classe mais PAS la graisse (`.c-card-nom` ne déclarait que font-size — désormais corrigé en dur dans components.css, PHASE 5 BLOC 3bis). */
 
 h1 {
   /* PHASE 5 (5.17) — `font-size: 3.5rem` (56px) RETIRÉ : valeur orpheline, absente de
@@ -216,15 +216,15 @@ small, .text-small {
 }
 
 .t2 {
-  font-size: 0.75rem; /* 12px @ 16px base — t2, étiquettes/annotations */
+  font-size: 0.875rem; /* 12px @ 16px base — t2, étiquettes/annotations */
 }
 
 .h3 {
-  font-size: 1.25rem; /* 20px @ 16px base — H3, niveau de sous-titre */
+  font-size: 1.375rem; /* 20px @ 16px base — H3, niveau de sous-titre */
 }
 
 .h4 {
-  font-size: 1.125rem; /* 18px @ 16px base — H4, niveau de sous-titre */
+  font-size: 1.25rem; /* 18px @ 16px base — H4, niveau de sous-titre */
 }
 
 .hidden {
@@ -927,4 +927,5 @@ button:disabled:hover {
     display: none;
   }
 }
+
 
