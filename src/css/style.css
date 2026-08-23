@@ -450,7 +450,8 @@ input, textarea, select {
    prévaloir — aucune taille voulue n'est écrasée.
    Périmètre strict : font-size uniquement, aucune autre propriété, aucune valeur
    nouvelle (12px = t2, déjà déclarée ci-dessus). */
-body input, body textarea, body select { font-size: 0.875rem; } /* t1 (14px) - PHASE 8 */
+body input, body textarea { font-size: 0.875rem; } /* t1 (14px) - PHASE 8 */
+body select { font-size: 12px; } /* t2 (12px) — cohérent .c-input */
 
 /* PHASE 5 (post-Bloc 7, Romain 19/08/2026) — fond des <option> non conforme.
    `background` posé sur <select> (`.c-input` ou style inline) ne se propage JAMAIS
