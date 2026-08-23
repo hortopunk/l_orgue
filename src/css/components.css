@@ -389,6 +389,11 @@
   padding: 9px 11px 9px 15px; /* compense l'épaississement de bordure, conserve alignement */
 }
 
+/* Variante t1 : forcer 14px quand classe t1 présente (surpasse 12px de base) */
+.c-input.t1 {
+  font-size: 14px; /* t1 (DESIGN.md 3.4) — spécificité (0,2,0) > (0,1,0) */
+}
+
 /* Variante recherche/filtre (1.3.6) — "Recherche par nom", "Filtre par..." :
    fond transparent, juste un liseré discret. Les champs de saisie standard
    (création/édition) gardent .c-input tel quel, non modifié ci-dessus. */
