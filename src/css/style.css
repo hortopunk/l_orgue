@@ -216,7 +216,7 @@ small, .text-small {
 }
 
 .t2 {
-  font-size: 0.875rem; /* 12px @ 16px base — t2, étiquettes/annotations */
+  font-size: 0.75rem; /* 12px @ 16px base — t2, étiquettes/annotations */
 }
 
 .h3 {
@@ -448,7 +448,7 @@ input, textarea, select {
    prévaloir — aucune taille voulue n'est écrasée.
    Périmètre strict : font-size uniquement, aucune autre propriété, aucune valeur
    nouvelle (12px = t2, déjà déclarée ci-dessus). */
-body input, body textarea, body select { font-size: 0.75rem; }
+body input, body textarea, body select { font-size: 0.875rem; } /* t1 (14px) - PHASE 8 */
 
 /* PHASE 5 (post-Bloc 7, Romain 19/08/2026) — fond des <option> non conforme.
    `background` posé sur <select> (`.c-input` ou style inline) ne se propage JAMAIS

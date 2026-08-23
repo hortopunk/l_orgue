@@ -347,7 +347,7 @@
                  getFamillesAvecEffectif() (app.js) remplace getFamillesPrincipales()
                  ICI SEULEMENT — les <select> de saisie gardent les 17 sans condition. -->
             <div class="space-y-2">
-              <label class="t2 uppercase tracking-widest font-body text-ivoire/70">Familles olfactives</label>
+              <label class="t1 uppercase tracking-widest font-body text-ivoire/70">Familles olfactives</label>
               <div class="c-fam-chip-group">
                 <template x-for="fam in getFamillesAvecEffectif()" :key="fam.famille">
                   <span class="c-fam-chip"
@@ -371,7 +371,7 @@
                  filtre inchangée (toujours matieres.filtresOdorType), seule la présentation
                  fusionne — 0 fusion de données (cf. 6.2). -->
             <div class="space-y-2" x-data="{ tagsExpanded: false }">
-              <label class="t2 uppercase tracking-widest font-body text-ivoire/70">Tags</label>
+              <label class="t1 uppercase tracking-widest font-body text-ivoire/70">Tags</label>
               <div class="c-fam-chip-group">
                 <template x-for="tag in (tagsExpanded ? getAllTags() : getAllTags().slice(0, 12))" :key="tag">
                   <span class="c-tag-chip" :class="{ 'is-selected': matieres.filtresTags[tag] }"
@@ -529,11 +529,11 @@
 
                 <div class="space-y-4 mb-6">
                   <div>
-                    <label class="t2 uppercase text-ivoire/60 block mb-2">Nom *</label>
+                    <label class="t1 uppercase text-ivoire/60 block mb-2">Nom *</label>
                     <input type="text" x-model="matieres.newMatiereForm.nom" placeholder="Ex: Bergamote FCF" class="c-input" style="background:#1F1329">
                   </div>
                   <div>
-                    <label class="t2 uppercase text-ivoire/60 block mb-2">Famille</label>
+                    <label class="t1 uppercase text-ivoire/60 block mb-2">Famille</label>
                     <select x-model="matieres.newMatiereForm.famille_olfactive" class="c-input" style="background:#1F1329">
                       <option value="">-- Sélectionner --</option>
                       <template x-for="famille in getFamillesPrincipales()" :key="famille">
@@ -542,15 +542,15 @@
                     </select>
                   </div>
                   <div>
-                    <label class="t2 uppercase text-ivoire/60 block mb-2">Fournisseur</label>
+                    <label class="t1 uppercase text-ivoire/60 block mb-2">Fournisseur</label>
                     <input type="text" x-model="matieres.newMatiereForm.fournisseur" placeholder="Ex: Albert Vieille" class="c-input" style="background:#1F1329">
                   </div>
                   <div>
-                    <label class="t2 uppercase text-ivoire/60 block mb-2">Coût/gramme</label>
+                    <label class="t1 uppercase text-ivoire/60 block mb-2">Coût/gramme</label>
                     <input type="number" x-model.number="matieres.newMatiereForm.cout_par_gramme" step="0.01" class="c-input" style="background:#1F1329">
                   </div>
                   <div>
-                    <label class="t2 uppercase text-ivoire/60 block mb-2">Dilution</label>
+                    <label class="t1 uppercase text-ivoire/60 block mb-2">Dilution</label>
                     <input type="text" x-model="matieres.newMatiereForm.dilution" placeholder="Ex: 100% ou 10% dans DPG" class="c-input" style="background:#1F1329">
                   </div>
                 </div>
@@ -613,24 +613,24 @@
                 <!-- Lecture -->
                 <div class="grid grid-cols-2 gap-6 mb-6" x-show="!matieres.editingMatiere">
                   <div>
-                    <label class="t2 uppercase text-ivoire/60 block mb-1">Famille Scentree</label>
+                    <label class="t1 uppercase text-ivoire/60 block mb-1">Famille Scentree</label>
                     <span class="c-fam-chip is-selected" :style="'--c-fam-color:' + getCouleurFamille(getFamilleMatiere(getMatiereById(matieres.detailId)))">
                       <span x-text="getFamilleMatiere(getMatiereById(matieres.detailId))"></span>
                     </span>
                   </div>
                   <div>
-                    <label class="t2 uppercase text-ivoire/60 block mb-1">Fournisseur</label>
+                    <label class="t1 uppercase text-ivoire/60 block mb-1">Fournisseur</label>
                     <span x-text="getMatiereById(matieres.detailId).fournisseur"></span>
                   </div>
                   <!-- PHASE 6.4 (CDC§6.4) — `cout_par_gramme` retiré de cette vue (champ
                        conservé en donnée et toujours éditable ci-dessous, seul l'affichage
                        de consultation est masqué). -->
                   <div>
-                    <label class="t2 uppercase text-ivoire/60 block mb-1">Dilution</label>
+                    <label class="t1 uppercase text-ivoire/60 block mb-1">Dilution</label>
                     <span x-text="getMatiereById(matieres.detailId).dilution"></span>
                   </div>
                   <div class="col-span-2">
-                    <label class="t2 uppercase text-ivoire/60 block mb-1">Limite IFRA</label>
+                    <label class="t1 uppercase text-ivoire/60 block mb-1">Limite IFRA</label>
                     <!-- PHASE 4.1 (C.1) — lisait `limite_ifra`, champ fantôme : la ligne
                          était vide sur 60/60 matières alors que `limite_ifra_pct`
                          (SCHEMA.md §1) est peuplé sur 59/60. Repli "Non renseigné"
@@ -642,7 +642,7 @@
                        odor_strength (mise en page uniquement, 0 fusion de données,
                        SCHEMA.md§1 famille_olfactive/tags[] déjà distincts). -->
                   <div class="col-span-2">
-                    <label class="t2 uppercase text-ivoire/60 block mb-1">Notes</label>
+                    <label class="t1 uppercase text-ivoire/60 block mb-1">Notes</label>
                     <p x-text="getMatiereById(matieres.detailId).notes" class="t1 text-ivoire/80"></p>
                   </div>
                 </div>
@@ -650,7 +650,7 @@
                 <!-- Édition -->
                 <div class="grid grid-cols-2 gap-4 mb-6" x-show="matieres.editingMatiere" x-cloak>
                   <div>
-                    <label class="t2 uppercase text-ivoire/60 block mb-1">Famille</label>
+                    <label class="t1 uppercase text-ivoire/60 block mb-1">Famille</label>
                     <select x-model="matieres.baseForm.famille_olfactive" class="c-input" style="background:#1F1329">
                       <option value="">-- Sélectionner --</option>
                       <template x-for="famille in getFamillesPrincipales()" :key="famille">
@@ -659,19 +659,19 @@
                     </select>
                   </div>
                   <div>
-                    <label class="t2 uppercase text-ivoire/60 block mb-1">Coût/g</label>
+                    <label class="t1 uppercase text-ivoire/60 block mb-1">Coût/g</label>
                     <input type="number" step="0.0001" min="0" x-model.number="matieres.baseForm.cout_par_gramme" class="c-input" style="background:#1F1329">
                   </div>
                   <div>
-                    <label class="t2 uppercase text-ivoire/60 block mb-1">Fournisseur</label>
+                    <label class="t1 uppercase text-ivoire/60 block mb-1">Fournisseur</label>
                     <input type="text" x-model="matieres.baseForm.fournisseur" class="c-input" style="background:#1F1329">
                   </div>
                   <div>
-                    <label class="t2 uppercase text-ivoire/60 block mb-1">Dilution</label>
+                    <label class="t1 uppercase text-ivoire/60 block mb-1">Dilution</label>
                     <input type="text" x-model="matieres.baseForm.dilution" placeholder="Ex: 100% ou 10% dans DPG" class="c-input" style="background:#1F1329">
                   </div>
                   <div class="col-span-2">
-                    <label class="t2 uppercase text-ivoire/60 block mb-1">Limite IFRA (%)</label>
+                    <label class="t1 uppercase text-ivoire/60 block mb-1">Limite IFRA (%)</label>
                     <!-- PHASE 4.1 (C.1) — bindait `limite_ifra` (fantôme) : la saisie
                          créait une clé hors schéma sans jamais toucher la vraie valeur.
                          type="number" + bornes 0-100, doublées côté JS par nombreBorne()
@@ -680,11 +680,11 @@
                     <input type="number" step="0.01" min="0" max="100" x-model.number="matieres.baseForm.limite_ifra_pct" class="c-input" style="background:#1F1329">
                   </div>
                   <div class="col-span-2">
-                    <label class="t2 uppercase text-ivoire/60 block mb-1">Tags (séparés par des virgules)</label>
+                    <label class="t1 uppercase text-ivoire/60 block mb-1">Tags (séparés par des virgules)</label>
                     <input type="text" x-model="matieres.baseForm.tagsText" placeholder="Ex: naturel, fixatif" class="c-input" style="background:#1F1329">
                   </div>
                   <div class="col-span-2">
-                    <label class="t2 uppercase text-ivoire/60 block mb-1">Notes</label>
+                    <label class="t1 uppercase text-ivoire/60 block mb-1">Notes</label>
                     <textarea x-model="matieres.baseForm.notes" rows="3" class="c-input" style="background:#1F1329"></textarea>
                   </div>
                 </div>
@@ -735,19 +735,19 @@
                     <h4 class="font-display mb-3">Général</h4>
                     <div class="grid grid-cols-2 gap-4 t1">
                       <div>
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Type de matière</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Type de matière</label>
                         <span x-text="getMatiereById(matieres.detailId).type_matiere === 'generique' ? 'Générique' : (getMatiereById(matieres.detailId).type_matiere === 'commerciale' ? 'Commerciale' : 'Non renseigné')"></span>
                       </div>
                       <div>
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Numéro CAS</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Numéro CAS</label>
                         <span x-text="getFicheTechniqueDetail().numero_cas || 'Non renseigné'"></span>
                       </div>
                       <div>
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Source</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Source</label>
                         <span x-text="getFicheTechniqueDetail().source || 'Non renseigné'"></span>
                       </div>
                       <div>
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Dernière mise à jour fiche</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Dernière mise à jour fiche</label>
                         <span x-text="getFicheTechniqueDetail().date_maj_fiche || 'Non renseigné'"></span>
                       </div>
                     </div>
@@ -757,19 +757,19 @@
                     <h4 class="font-display mb-3">Chimie &amp; usages</h4>
                     <div class="grid grid-cols-2 gap-4 t1">
                       <div>
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Tenue</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Tenue</label>
                         <span x-text="getFicheTechniqueDetail().tenue || 'Non renseigné'"></span>
                       </div>
                       <div>
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Usages en parfumerie</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Usages en parfumerie</label>
                         <span x-text="getFicheTechniqueDetail().usages_parfumerie || 'Non renseigné'"></span>
                       </div>
                       <div>
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Présence naturelle</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Présence naturelle</label>
                         <span x-text="getFicheTechniqueDetail().presence_naturelle || 'Non renseigné'"></span>
                       </div>
                       <div class="col-span-2">
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Commentaires</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Commentaires</label>
                         <p x-text="getFicheTechniqueDetail().commentaires || 'Non renseigné'" class="text-ivoire/80"></p>
                       </div>
                     </div>
@@ -782,7 +782,7 @@
                            sur une seule ligne compacte (mise en page uniquement, 0 fusion
                            de données : 3 champs distincts affichés côte à côte). -->
                       <div class="col-span-2">
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Tags &amp; profil olfactif</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Tags &amp; profil olfactif</label>
                         <div class="flex flex-wrap items-center gap-1">
                           <span class="t2 bg-ivoire/10 text-ivoire/70 px-2 py-1 rounded" x-show="getFicheTechniqueDetail().odor_type" x-text="getFicheTechniqueDetail().odor_type"></span>
                           <span class="t2 bg-ivoire/10 text-ivoire/70 px-2 py-1 rounded" x-show="getFicheTechniqueDetail().odor_strength" x-text="getFicheTechniqueDetail().odor_strength"></span>
@@ -793,7 +793,7 @@
                         </div>
                       </div>
                       <div class="col-span-2">
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Accords compatibles</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Accords compatibles</label>
                         <p x-text="getFicheTechniqueDetail().blenders_resume || 'Non renseigné'" class="text-ivoire/80"></p>
                       </div>
                     </div>
@@ -806,7 +806,7 @@
                     <h4 class="font-display mb-3">Nomenclature &amp; sécurité</h4>
                     <div class="space-y-3 t1">
                       <div>
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Noms commerciaux</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Noms commerciaux</label>
                         <div class="flex flex-wrap gap-1" x-show="getFicheTechniqueDetail().noms_commerciaux.length > 0">
                           <template x-for="n in (matieres.showAllNomsCommerciaux ? getFicheTechniqueDetail().noms_commerciaux : getFicheTechniqueDetail().noms_commerciaux.slice(0, 3))" :key="n">
                             <span class="t2 bg-ivoire/10 text-ivoire/70 px-2 py-1 rounded" x-text="n"></span>
@@ -819,7 +819,7 @@
                         <span x-show="getFicheTechniqueDetail().noms_commerciaux.length === 0">Non renseigné</span>
                       </div>
                       <div>
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Désignation chimique</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Désignation chimique</label>
                         <div class="flex flex-wrap gap-1" x-show="getFicheTechniqueDetail().designation_chimique.length > 0">
                           <template x-for="d in (matieres.showAllDesignationChimique ? getFicheTechniqueDetail().designation_chimique : getFicheTechniqueDetail().designation_chimique.slice(0, 3))" :key="d">
                             <span class="t2 bg-ivoire/10 text-ivoire/70 px-2 py-1 rounded" x-text="d"></span>
@@ -832,7 +832,7 @@
                         <span x-show="getFicheTechniqueDetail().designation_chimique.length === 0">Non renseigné</span>
                       </div>
                       <div>
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Sécurité (source externe)</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Sécurité (source externe)</label>
                         <a :href="getFicheTechniqueDetail().lien_securite_externe" target="_blank" rel="noopener"
                            x-show="getFicheTechniqueDetail().lien_securite_externe"
                            class="scentree-link inline-block">
@@ -872,11 +872,11 @@
                     <h4 class="font-display mb-3">Identification</h4>
                     <div class="grid grid-cols-2 gap-4 t1">
                       <div>
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Numéro CAS</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Numéro CAS</label>
                         <input type="text" x-model="matieres.ficheForm.numero_cas" class="c-input" style="background:#1F1329">
                       </div>
                       <div>
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Présence naturelle</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Présence naturelle</label>
                         <input type="text" x-model="matieres.ficheForm.presence_naturelle" class="c-input" style="background:#1F1329">
                       </div>
                     </div>
@@ -886,15 +886,15 @@
                     <h4 class="font-display mb-3">Organoleptique</h4>
                     <div class="grid grid-cols-2 gap-4 t1">
                       <div>
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Tenue</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Tenue</label>
                         <input type="text" x-model="matieres.ficheForm.tenue" class="c-input" style="background:#1F1329">
                       </div>
                       <div>
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Type olfactif</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Type olfactif</label>
                         <input type="text" x-model="matieres.ficheForm.odor_type" class="c-input" style="background:#1F1329">
                       </div>
                       <div>
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Force olfactive</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Force olfactive</label>
                         <select x-model="matieres.ficheForm.odor_strength" class="c-input" style="background:#1F1329">
                           <option value="">Non renseigné</option>
                           <template x-for="force in getOdorStrengths()" :key="force">
@@ -903,15 +903,15 @@
                         </select>
                       </div>
                       <div class="col-span-2">
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Usages en parfumerie</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Usages en parfumerie</label>
                         <textarea x-model="matieres.ficheForm.usages_parfumerie" rows="3" class="c-input" style="background:#1F1329"></textarea>
                       </div>
                       <div class="col-span-2">
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Accords compatibles</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Accords compatibles</label>
                         <textarea x-model="matieres.ficheForm.blenders_resume" rows="3" class="c-input" style="background:#1F1329"></textarea>
                       </div>
                       <div class="col-span-2">
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Commentaires</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Commentaires</label>
                         <textarea x-model="matieres.ficheForm.commentaires" rows="3" class="c-input" style="background:#1F1329"></textarea>
                       </div>
                     </div>
@@ -921,7 +921,7 @@
                     <h4 class="font-display mb-3">Désignations</h4>
                     <div class="space-y-4 t1">
                       <div>
-                        <label class="t2 uppercase text-ivoire/60 block mb-2">Noms commerciaux</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-2">Noms commerciaux</label>
                         <div class="space-y-2">
                           <template x-for="(n, idx) in matieres.ficheForm.noms_commerciaux" :key="idx">
                             <div class="flex items-center gap-2">
@@ -934,7 +934,7 @@
                         </div>
                       </div>
                       <div>
-                        <label class="t2 uppercase text-ivoire/60 block mb-2">Désignation chimique</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-2">Désignation chimique</label>
                         <div class="space-y-2">
                           <template x-for="(d, idx) in matieres.ficheForm.designation_chimique" :key="idx">
                             <div class="flex items-center gap-2">
@@ -952,7 +952,7 @@
                   <div class="c-block-mauve">
                     <h4 class="font-display mb-3">Sécurité</h4>
                     <div>
-                      <label class="t2 uppercase text-ivoire/60 block mb-1">Lien sécurité (source externe)</label>
+                      <label class="t1 uppercase text-ivoire/60 block mb-1">Lien sécurité (source externe)</label>
                       <input type="url" x-model="matieres.ficheForm.lien_securite_externe" placeholder="https://..." class="c-input" style="background:#1F1329">
                     </div>
                   </div>
@@ -961,11 +961,11 @@
                     <h4 class="font-display mb-3">Métadonnées</h4>
                     <div class="grid grid-cols-2 gap-4 t1">
                       <div>
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Source</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Source</label>
                         <input type="text" x-model="matieres.ficheForm.source" placeholder="Ex: TGSC" class="c-input" style="background:#1F1329">
                       </div>
                       <div>
-                        <label class="t2 uppercase text-ivoire/60 block mb-1">Dernière mise à jour fiche</label>
+                        <label class="t1 uppercase text-ivoire/60 block mb-1">Dernière mise à jour fiche</label>
                         <!-- PHASE 2.7 — type="date" natif : produit directement YYYY-MM-DD
                              (format iso-date attendu par SCHEMA.md §1), au lieu d'un texte
                              libre jamais validé. Écart visuel signalé au rapport : le
@@ -1082,7 +1082,7 @@
               <!-- Entrée "+ Nouvel exercice" : aucune méthode connue, le select est requis. -->
               <template x-if="!ecole.cadrage.methode">
                 <div class="mb-3">
-                  <label class="t2 uppercase block mb-2" style="color:rgba(245,234,224,0.6)">Méthode</label>
+                  <label class="t1 uppercase block mb-2" style="color:rgba(245,234,224,0.6)">Méthode</label>
                   <select class="c-input" x-model="ecole.cadrage.methode">
                     <option value="">-- Sélectionner --</option>
                     <template x-for="m in getMethodesEcoleInfo()" :key="m.methode">
@@ -1291,7 +1291,7 @@
 
                         <template x-if="etape.matieres_impliquees.length >= 1">
                           <div>
-                            <label class="t2 uppercase block mb-2 text-ivoire/60">
+                            <label class="t1 uppercase block mb-2 text-ivoire/60">
                               Série de tests (<span x-text="etape.series_tests.length"></span>)
                             </label>
                             <div class="space-y-2 mb-3">
@@ -1527,7 +1527,7 @@
                       </div>
 
                       <!-- 4.1.4 — Test à la mouillette croisée -->
-                      <label class="t2 uppercase block mb-2 text-ivoire/60">Compatibilité anticipée (test à la mouillette croisée)</label>
+                      <label class="t1 uppercase block mb-2 text-ivoire/60">Compatibilité anticipée (test à la mouillette croisée)</label>
                       <select class="c-input t1 mb-4" style="background:#1F1329; max-width:220px"
                               @change="kgsDefinirCompatibilite(ecole.currentExerciseId, $event.target.value)">
                         <option value="" :selected="!getExerciceEcoleById(ecole.currentExerciseId).compatibilite_anticipee">-- Sélectionner --</option>
@@ -1537,7 +1537,7 @@
                       </select>
 
                       <!-- 4.1.5 — Mélange 1:1 physique, ajustements itératifs (composant série de tests, 2.10) -->
-                      <label class="t2 uppercase block mb-2 text-ivoire/60">
+                      <label class="t1 uppercase block mb-2 text-ivoire/60">
                         Mélange — série d'ajustements (<span x-text="etape.series_tests.length"></span>)
                       </label>
                       <div class="space-y-2 mb-3">
@@ -1564,7 +1564,7 @@
                       <!-- 4.1.6 — Introduction de la 3e/4e matière (plafond STRICT 4) -->
                       <template x-if="!etape.resultat_valide && etape.matieres_impliquees.length < 4 && kgsGetCandidatsRestants(getExerciceEcoleById(ecole.currentExerciseId)).length > 0">
                         <div class="mt-4 pt-4" style="border-top:1px solid rgba(245,234,224,0.12)">
-                          <label class="t2 uppercase block mb-2 text-ivoire/60">
+                          <label class="t1 uppercase block mb-2 text-ivoire/60">
                             Ajouter la matière la plus forte des candidates (<span x-text="etape.matieres_impliquees.length"></span>/4)
                           </label>
                           <div class="relative" style="max-width:420px">
@@ -1670,7 +1670,7 @@
 
                         <template x-if="etape.matieres_impliquees.length >= 1">
                           <div>
-                            <label class="t2 uppercase block mb-2 text-ivoire/60">
+                            <label class="t1 uppercase block mb-2 text-ivoire/60">
                               Tests itératifs (<span x-text="etape.series_tests.length"></span>)
                             </label>
                             <div class="space-y-2 mb-3">
@@ -1748,7 +1748,7 @@
                               </div>
                             </div>
 
-                            <label class="t2 uppercase block mb-1 text-ivoire/60">Ratio interne</label>
+                            <label class="t1 uppercase block mb-1 text-ivoire/60">Ratio interne</label>
                             <input type="text" class="c-input t1" style="background:#1F1329; max-width:220px" :value="acc.ratio_interne"
                                    @change="cpfDefinirRatioInterneAccessoire(ecole.currentExerciseId, acc.id, $event.target.value)"
                                    placeholder="Ex: 70:30">
@@ -1888,7 +1888,7 @@
                       <div class="grid gap-3 mb-3" style="grid-template-columns: repeat(4, 1fr); max-width:520px">
                         <template x-for="bloc in [{k:'coeur', l:'Cœur'}, {k:'accessoires', l:'Accessoires'}, {k:'base', l:'Base'}, {k:'pont', l:'Pont'}]" :key="bloc.k">
                           <div>
-                            <label class="t2 uppercase block mb-1 text-ivoire/60" x-text="bloc.l"></label>
+                            <label class="t1 uppercase block mb-1 text-ivoire/60" x-text="bloc.l"></label>
                             <input type="number" min="0" max="100" class="c-input t1" style="background:#1F1329"
                                    :value="getExerciceEcoleById(ecole.currentExerciseId).ponderation_globale[bloc.k]"
                                    @change="cpfDefinirPonderation(ecole.currentExerciseId, bloc.k, $event.target.value)" placeholder="%">
@@ -2068,7 +2068,7 @@
                           Ratio de départ à parts égales déjà suggéré ci-dessous — nombre de matières fixé aux étapes 1-2 (ajustez la Signature/les Vecteurs ci-dessus, pas ici). Ajustements itératifs, chacun enregistré.
                         </p>
 
-                        <label class="t2 uppercase block mb-2 text-ivoire/60">
+                        <label class="t1 uppercase block mb-2 text-ivoire/60">
                           Itérations (<span x-text="etape.series_tests.length"></span>)
                         </label>
                         <div class="space-y-2 mb-3">
@@ -2100,7 +2100,7 @@
                       <p class="t2 text-ivoire/50 mb-4">L'accord reste-t-il reconnaissable dans le temps (remplace la pyramide top/mid/base, absente de cette méthode) ?</p>
                       <div class="grid gap-4" style="grid-template-columns: 1fr 1fr; max-width:420px">
                         <div>
-                          <label class="t2 uppercase block mb-1 text-ivoire/60">À +30 minutes</label>
+                          <label class="t1 uppercase block mb-1 text-ivoire/60">À +30 minutes</label>
                           <select class="c-input t1" style="background:#1F1329"
                                   @change="becDefinirLinearite30min(ecole.currentExerciseId, $event.target.value)">
                             <option value="" :selected="!getExerciceEcoleById(ecole.currentExerciseId).linearite_30min">-- Sélectionner --</option>
@@ -2110,7 +2110,7 @@
                           </select>
                         </div>
                         <div>
-                          <label class="t2 uppercase block mb-1 text-ivoire/60">À +2 heures</label>
+                          <label class="t1 uppercase block mb-1 text-ivoire/60">À +2 heures</label>
                           <select class="c-input t1" style="background:#1F1329"
                                   @change="becDefinirLinearite2h(ecole.currentExerciseId, $event.target.value)">
                             <option value="" :selected="!getExerciceEcoleById(ecole.currentExerciseId).linearite_2h">-- Sélectionner --</option>
@@ -2159,7 +2159,7 @@
 
                       <!-- CRUD rôles personnalisés (5.7 — rename/delete, absent du reste de l'app avant cette phase) -->
                       <div class="pt-4" style="border-top:1px solid rgba(245,234,224,0.12)" x-show="getCustomRolesPersonnalises().length > 0">
-                        <label class="t2 uppercase block mb-2 text-ivoire/60">Gérer les rôles personnalisés</label>
+                        <label class="t1 uppercase block mb-2 text-ivoire/60">Gérer les rôles personnalisés</label>
                         <div class="space-y-2">
                           <template x-for="role in getCustomRolesPersonnalises()" :key="role.id">
                             <div class="flex items-center gap-2">
@@ -2207,7 +2207,7 @@
                 <div class="space-y-3 mb-4">
                   <template x-for="(note, idx) in getExerciceEcoleById(ecole.currentExerciseId).notes" :key="note.id">
                     <div>
-                      <label class="t2 uppercase text-ivoire/50 block mb-1" x-text="'Note ' + (idx + 1)"></label>
+                      <label class="t1 uppercase text-ivoire/50 block mb-1" x-text="'Note ' + (idx + 1)"></label>
                       <textarea class="c-input w-full t1" rows="2" :value="note.contenu"
                                 @change="mettreAJourNoteExercice(ecole.currentExerciseId, note.id, $event.target.value)"></textarea>
                     </div>
@@ -2244,7 +2244,7 @@
                 <button type="button" class="c-modal-close" @click="fermerConversionEcole()">&times;</button>
                 <h3 class="font-display mb-4">Convertir en accord Studio</h3>
 
-                <label class="t2 uppercase block mb-2" style="color:rgba(245,234,224,0.6)">Type à créer</label>
+                <label class="t1 uppercase block mb-2" style="color:rgba(245,234,224,0.6)">Type à créer</label>
                 <div class="flex gap-2 mb-4">
                   <button type="button" class="c-btn-secondary" :class="{ 'is-active': ecole.conversion.type === 'accord' }"
                           @click="ecole.conversion.type = 'accord'">Accord</button>
@@ -2266,7 +2266,7 @@
                        générique venait à porter plusieurs étapes. -->
                 <template x-if="!['methode_classique', 'construction_par_fonctions'].includes(getExerciceEcoleById(ecole.currentExerciseId)?.methode) && getEtapesConvertibles(getExerciceEcoleById(ecole.currentExerciseId)).length > 1">
                   <div class="mb-4">
-                    <label class="t2 uppercase block mb-2" style="color:rgba(245,234,224,0.6)">Étape à convertir</label>
+                    <label class="t1 uppercase block mb-2" style="color:rgba(245,234,224,0.6)">Étape à convertir</label>
                     <select class="c-input" @change="ecole.conversion.etapeId = $event.target.value">
                       <template x-for="etape in getEtapesConvertibles(getExerciceEcoleById(ecole.currentExerciseId))" :key="etape.id">
                         <option :value="etape.id" :selected="etape.id === ecole.conversion.etapeId" x-text="etape.nom_etape + ' (' + etape.matieres_impliquees.length + ' matières)'"></option>
@@ -2386,7 +2386,7 @@
                  le filtrage réel des chips reste, lui, appliqué uniquement à l'onglet Formules,
                  non touché ici — seul l'affichage de l'encadré change). -->
             <div class="space-y-2">
-              <label class="t2 uppercase tracking-widest font-body text-ivoire/70">Famille dominante</label>
+              <label class="t1 uppercase tracking-widest font-body text-ivoire/70">Famille dominante</label>
               <div class="c-fam-chip-group">
                 <template x-for="famille in getFamillesPrincipales()" :key="famille">
                   <span class="c-fam-chip" :class="{ 'is-selected': formules.filtreFamille[famille] !== false }"
@@ -2969,7 +2969,7 @@
           <h2>Compatibilité</h2>
 
           <div class="mb-6 max-w-3xl">
-            <label class="t2 uppercase text-ivoire/60 block mb-2">
+            <label class="t1 uppercase text-ivoire/60 block mb-2">
               Formule à vérifier — une matière par ligne, format « Nom : quantité »
             </label>
             <textarea
@@ -3023,7 +3023,7 @@
           <h2>Édition avancée</h2>
 
           <div class="mb-6 max-w-4xl">
-            <label class="t2 uppercase text-ivoire/60 block mb-2">
+            <label class="t1 uppercase text-ivoire/60 block mb-2">
               Données complètes au format JSON
             </label>
             <div class="relative">
@@ -3089,7 +3089,7 @@
 
             <div class="flex gap-4 mb-6">
               <div class="flex-1">
-                <label class="t2 uppercase text-ivoire/60 block mb-2">Matière 1</label>
+                <label class="t1 uppercase text-ivoire/60 block mb-2">Matière 1</label>
                 <select x-model="parametres.matiereFusion1" class="c-input w-full">
                   <option value="">-- Sélectionner --</option>
                   <template x-for="m in data.matieres_premieres" :key="m.id">
@@ -3099,7 +3099,7 @@
               </div>
 
               <div class="flex-1">
-                <label class="t2 uppercase text-ivoire/60 block mb-2">Matière 2</label>
+                <label class="t1 uppercase text-ivoire/60 block mb-2">Matière 2</label>
                 <select x-model="parametres.matiereFusion2" class="c-input w-full">
                   <option value="">-- Sélectionner --</option>
                   <template x-for="m in data.matieres_premieres" :key="m.id">
@@ -3128,7 +3128,7 @@
 
             <!-- Chargement fichier -->
             <div class="mb-8">
-              <label class="t2 uppercase text-ivoire/60 block mb-3">Importer un fichier JSON</label>
+              <label class="t1 uppercase text-ivoire/60 block mb-3">Importer un fichier JSON</label>
               <div class="flex gap-3">
                 <label class="btn-action-standard cursor-pointer">
                   Ouvrir mon fichier data
@@ -3208,7 +3208,7 @@
                Un essai de bascule générale vers `--gradient-card-mauve` a été tenté puis
                ANNULÉ (décision Romain) : le dégradé reste réservé aux cartes (§5.2), les
                fonds de panneau/champ restent sur le plat bg-primary. -->
-          <label class="t2 uppercase text-ivoire/60 block mb-2">
+          <label class="t1 uppercase text-ivoire/60 block mb-2">
             Collez un tableau JSON d'entrées à importer
           </label>
           <textarea
@@ -3680,11 +3680,11 @@
              RAPPORT_AUDIT_6_1_D_categorie.md) -->
         <div class="grid grid-cols-2 gap-4 mb-6">
           <div>
-            <label class="t2 uppercase text-ivoire/60 block mb-2">Nom *</label>
-            <input type="text" x-model="builder.nom" placeholder="Ex: Accord bois-ambré n°3">
+            <label class="t1 uppercase text-ivoire/60 block mb-2">Nom *</label>
+            <input type="text" x-model="builder.nom" placeholder="Ex: Accord bois-ambré n°3" class="t1">
           </div>
           <div>
-            <label class="t2 uppercase text-ivoire/60 block mb-2">Statut</label>
+            <label class="t1 uppercase text-ivoire/60 block mb-2">Statut</label>
             <select x-model="builder.statut">
               <option value="brouillon">Brouillon</option>
               <option value="validée">Validée</option>
@@ -3695,8 +3695,8 @@
 
         <!-- Autocomplete ajout ingrédient -->
         <div class="mb-4 relative">
-          <label class="t2 uppercase text-ivoire/60 block mb-2">Ajouter un ingrédient</label>
-          <input type="text" x-model="builder.ingredientSearchText" placeholder="Rechercher une matière première...">
+          <label class="t1 uppercase text-ivoire/60 block mb-2">Ajouter un ingrédient</label>
+          <input type="text" x-model="builder.ingredientSearchText" placeholder="Rechercher une matière première..." class="t1">
           <div x-show="builder.ingredientSearchText.trim().length > 0"
                class="absolute z-10 w-full mt-1 bg-mauve-clair border border-ivoire/10 rounded-md shadow-lg max-h-56 overflow-y-auto">
             <template x-for="m in builderIngredientsAutocomplete()" :key="m.id">
@@ -3842,7 +3842,7 @@
 
         <!-- Notes -->
         <div class="mb-6">
-          <label class="t2 uppercase text-ivoire/60 block mb-2">Notes</label>
+          <label class="t1 uppercase text-ivoire/60 block mb-2">Notes</label>
           <textarea x-model="builder.notes" rows="3" class="t1" placeholder="Annotations libres sur la formule..."></textarea>
         </div>
 
@@ -4237,4 +4237,5 @@
 
 </body>
 </html>
+
 
