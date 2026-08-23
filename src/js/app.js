@@ -172,6 +172,10 @@ function calculerBlendHSL(entries) {
 // Clé localStorage pour l'autosave (persistance + recovery)
 const AUTOSAVE_KEY = 'formulation_autosave';
 
+// Clé localStorage pour les toggles d'écran (état UI pur, indépendant de `data`) —
+// persiste entre navigations d'écran ET entre sessions (fermeture/réouverture app).
+const UI_TOGGLES_KEY = 'formulation_ui_toggles';
+
 // PHASE 1.1 — garde-fou de chute de volume : détecte une perte de données massive et
 // soudaine (les 3 collections passent de non-vides à 0 sans action de suppression),
 // symptôme typique d'un volume réseau pas encore monté au moment du chargement.
@@ -1647,7 +1651,7 @@ function orgueApp() {
       this.data.matieres_premieres.forEach(m => {
         if (m.tags) m.tags.forEach(t => tags.add(t));
       });
-      return Array.from(tags).sort();
+      return Array.from(tags).sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
     },
 
     // PHASE 4.2.4 — Échelle fermée odor_strength (ODOR_STRENGTHS_VALIDES) : liste
@@ -5099,6 +5103,16 @@ Erreurs: ${rapport.erreurs.length} | Avertissements: ${rapport.warnings.length}
     // === CYCLE DE VIE ===
     // =========================================================================
     init() {
+      // Restaure les toggles d'écran persistés (Formules/Accords, Personnels/Externes,
+      // Studio/École) — évite qu'ils reviennent à leur valeur par défaut à chaque
+      // changement d'écran ou relance de l'app (demande Romain 23/08/2026). La nav
+      // (index.html) ne force plus `activeTab` au clic — retiré à la demande de Romain
+      // pour que le dernier onglet consulté soit bien celui restauré.
+      this.restaurerTogglesUI();
+      this.$watch('formules.activeTab', () => this.sauvegarderTogglesUI());
+      this.$watch('formules.filtreOrigin', () => this.sauvegarderTogglesUI(), { deep: true });
+      this.$watch('formules.filtreOrigineEcole', () => this.sauvegarderTogglesUI());
+
       // Autosave : toute mutation profonde de `data` réarme le debounce de 1.2s.
       // PHASE 8.6 — même `$watch`, `_versionData++` inconditionnel (avant les 2
       // `return` ci-dessous) : la mémoïsation doit s'invalider sur TOUTE mutation
@@ -5828,6 +5842,41 @@ Erreurs: ${rapport.erreurs.length} | Avertissements: ${rapport.warnings.length}
         // est la source de vérité), mais l'échec est désormais rendu visible plutôt que
         // silencieux — auto-effacé dès qu'une écriture localStorage réussit à nouveau.
         this.autosaveLocalIndisponible = true;
+      }
+    },
+
+    // Persiste les toggles d'écran (Switch DESIGN.md§5.1ter) hors du cycle autosave/
+    // recovery de `data` — état UI pur, aucun rapport avec le contenu métier.
+    sauvegarderTogglesUI() {
+      try {
+        localStorage.setItem(UI_TOGGLES_KEY, JSON.stringify({
+          formules: {
+            activeTab: this.formules.activeTab,
+            filtreOrigin: this.formules.filtreOrigin,
+            filtreOrigineEcole: this.formules.filtreOrigineEcole,
+          },
+        }));
+      } catch (err) {
+        // Filet UI secondaire (confort, pas de donnée métier) : échec silencieux,
+        // même logique que sauvegarderLocalStorage mais sans bannière d'alerte.
+      }
+    },
+
+    restaurerTogglesUI() {
+      try {
+        const raw = localStorage.getItem(UI_TOGGLES_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        const f = saved && saved.formules;
+        if (!f) return;
+        if (f.activeTab === 'formules' || f.activeTab === 'accords') this.formules.activeTab = f.activeTab;
+        if (f.filtreOrigin && typeof f.filtreOrigin.personnelle === 'boolean' && typeof f.filtreOrigin.bibliotheque === 'boolean') {
+          this.formules.filtreOrigin.personnelle = f.filtreOrigin.personnelle;
+          this.formules.filtreOrigin.bibliotheque = f.filtreOrigin.bibliotheque;
+        }
+        if (typeof f.filtreOrigineEcole === 'boolean') this.formules.filtreOrigineEcole = f.filtreOrigineEcole;
+      } catch (err) {
+        // Toggles restent à leur valeur par défaut si le JSON stocké est corrompu.
       }
     },
 

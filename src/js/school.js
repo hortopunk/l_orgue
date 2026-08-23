@@ -659,10 +659,10 @@ function ecoleMethods() {
     renderInfoMatiere(matiereId, titreUsages = 'Usages en parfumerie') {
       const usages = this.getUsagesParfumerieMatiere(matiereId);
       const blenders = this.getBlendersResumeMatiere(matiereId);
-      return `<label class="text-xs uppercase text-ivoire/60 block mb-1">${esc(titreUsages)}</label>
-        <p class="text-sm text-ivoire/80">${esc(usages)}</p>
-        <label class="text-xs uppercase text-ivoire/60 block mb-1 mt-3">Accords compatibles</label>
-        <p class="text-sm text-ivoire/80">${esc(blenders)}</p>`;
+      return `<label class="t2 uppercase text-ivoire/60 block mb-1">${esc(titreUsages)}</label>
+        <p class="t1 text-ivoire/80">${esc(usages)}</p>
+        <label class="t2 uppercase text-ivoire/60 block mb-1 mt-3">Accords compatibles</label>
+        <p class="t1 text-ivoire/80">${esc(blenders)}</p>`;
     },
 
     // =========================================================================
@@ -1999,3 +1999,4 @@ function ecoleMethods() {
     },
   };
 }
+

@@ -39,6 +39,9 @@
   --spacing-3xl: 48px;
   --spacing-4xl: 64px;
 
+  /* === MARGES EXTÉRIEURES ÉCRAN (DESIGN.md 4, horizontal uniquement) === */
+  --marge-ecran: 152px;
+
   /* === BORDER RADIUS — PHASE 5 BLOC 3 (5.11) : bloc vidé de ses tokens morts.
      `--radius-badge-sharp` et `--radius-badge-pill` n'avaient AUCUN consommateur
      dans tout src/ (0 `var(...)`, re-vérifié). `--radius-card`(8px) était de

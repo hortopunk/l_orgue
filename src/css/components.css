@@ -177,7 +177,7 @@
    fiche matière, fiche formule, titre d'exercice École (DESIGN.md 8.4), nom de
    méthode École (DESIGN.md 8.1). Même niveau que .c-card-nom au sens de
    DESIGN.md 3.3 v6.2.2 : H2_bold = 22px/600. Ces 4 titres portaient jusqu'ici
-   le couple d'utilitaires Tailwind `text-xl font-bold` = 20px/700, hors charte
+   le couple d'utilitaires Tailwind `h3 font-bold` = 20px/700, hors charte
    sur les DEUX axes (taille sous-dimensionnée d'un niveau, graisse 700 absente
    de la charte depuis 3.2bis). Classe dédiée plutôt que réemploi de
    .c-card-nom : ces titres ne sont pas des noms de carte de liste, et la
@@ -456,6 +456,8 @@
   align-items: center;
   justify-content: center;
   z-index: 50;
+  padding-left: var(--marge-ecran);
+  padding-right: var(--marge-ecran);
 }
 .c-modal-card {
   background: var(--gradient-card-mauve);
@@ -601,3 +603,4 @@
 .c-toast--success { --c-toast-accent: #4CAF50; }
 .c-toast--error { --c-toast-accent: #E53935; }
 .c-toast--info { --c-toast-accent: #F5EAE0; }
+
