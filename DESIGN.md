@@ -113,59 +113,56 @@ usage: chips_famille(`.c-fam-chip`,**mécanique_détaillée_§5.3** — distinct
 
 ## 2bis. RÈGLES D'APPLICATION — Où/Quand utiliser chaque couleur
 
-**Principe directeur**: palette fermée, 0 hex en dur en dehors de §1.1 et §2. Toute couleur appliquée = variable CSS (`--color-*`, `--gradient-*`) ou classe Tailwind officielle. **Ne JAMAIS créer un token couleur en dehors d'une révision DESIGN.md formelle.**
+**Palette_fermée,_0_hex_en_dur_hors_§1.1+§2** — toute_couleur=variable_CSS(`--color-*`,`--gradient-*`)_ou_classe_Tailwind_officielle. **Ne_JAMAIS_créer_token_sans_révision_DESIGN.md_formelle.** Audit_grep_confirmer_0_hex_orpheline : `grep -r "#[0-9A-Fa-f]\{6\}" src/ --exclude-dir=vendor`
 
-### 2bis.1 Fonds (background)
+### 2bis.1 Fonds(background)
 | Contexte | Couleur | Variable | Interdits |
 |---|---|---|---|
-| **Page + cartes** | Mauve dégradé ou plat #1F1329 | `--gradient-card-mauve` (cartes) / `--color-bg-primary` (zones secondaires) | ❌ Ivoire jamais (Phase 6.1 Bloc A retiré), hex arbitrary (#2D1B3D, #453052 obsolètes) |
-| **Panneaux/modales/champs** | Plat #1F1329 | `--color-bg-primary` | ❌ Gradient propre interdit (réservé aux cartes §5.2 + fond page §6.1) |
-| **`<select>` fermé** | Transparent | `background: transparent` | ✅ Laisse voir gradient de page (DESIGN.md v6.11.0) |
-| **`<select>` ouvert (popup)** | Mauve opaque #1F1329 | `--color-bg-primary` (100% opacity) | ✅ Masquer texte dessous — fonctionnel |
+| Page+cartes | Mauve_dégradé_ou_#1F1329 | `--gradient-card-mauve`(cartes)·`--color-bg-primary`(secondaires) | ❌Ivoire_jamais(Phase_6.1),hex_arbitrary(#2D1B3D·#453052_obsolètes) |
+| Panneaux/modales/champs | Plat_#1F1329 | `--color-bg-primary` | ❌Gradient_propre_interdit(réservé_§5.2+§6.1) |
+| `<select>`_fermé | Transparent | `background:transparent` | ✅Laisse_voir_gradient_page(v6.11.0) |
+| `<select>`_ouvert(popup) | Mauve_opaque_#1F1329 | `--color-bg-primary` | ✅Masquer_texte_dessous—fonctionnel |
 
-### 2bis.2 Textes (color)
+### 2bis.2 Textes(color)
 | Usage | Couleur | Variable | Règle |
 |---|---|---|---|
-| **Tout texte standard** | Ivoire | `--color-text-primary` (#F5EAE0) | ✅ Toujours, aucune exception sur le corps |
-| **Texte accent (famille olfactive)** | Couleur famille §2 | Dynamique via `getCouleurFamille(famille)` | ✅ Calculé 100% affichage, jamais override matière-par-matière |
-| **Bouton couleur (École)** | Couleur méthode §8.1 | Défini par porteur | ✅ Limité à 4 contextes École, ensemble fermé |
-| **État erreur/succès** | Défini §2 + `--color-error` | Token dédié | ✅ Ne pas emprunter Fruité par "coïncidence de teinte" |
+| Tout_texte_standard | Ivoire | `--color-text-primary`(#F5EAE0) | ✅Toujours,0_exception |
+| Texte_accent(famille_olfactive) | Couleur_famille_§2 | Dynamique_via_`getCouleurFamille()` | ✅Calculé_100%_affichage,0_override_matière-par-matière |
+| Bouton_couleur(École) | Couleur_méthode_§8.1 | Défini_porteur | ✅Limité_4_contextes_École,ensemble_fermé |
+| État_erreur/succès | Défini_§2+`--color-error` | Token_dédié | ✅Ne_pas_emprunter_Fruité_par_coïncidence |
 
 ### 2bis.3 Bordures
 | Contexte | Couleur | Variable |
 |---|---|---|
-| **Défaut (cartes, champs)** | Ivoire 18% opacité | `rgba(245,234,224,0.18)` |
-| **Accent familial (gauche carte)** | Couleur famille | `[couleur famille §2]` dynamique |
+| Défaut(cartes,champs) | Ivoire_18%_opacité | `rgba(245,234,224,0.18)` |
+| Accent_familial(gauche_carte) | Couleur_famille_§2 | Dynamique |
 
-### 2bis.4 Gradient page (fond ambiance)
-| Page | Gradient | Défini en |
+### 2bis.4 Gradient_page(fond_ambiance)
+| Page | Gradient | Défini_en |
 |---|---|---|
-| **Défaut (Matière/Formule/École/etc)** | Radial 4 foyers + linear | §6.1 |
-| **Accueil** | Radial 1 foyer + linear | §6.2 |
-| ❌ **Jamais**: gradient-card-mauve sur fond page | Interdit — utiliser §6.1/6.2 | Fonctionnel, pas décoratif |
+| Défaut(Matière/Formule/École) | Radial_4_foyers+linear | §6.1 |
+| Accueil | Radial_1_foyer+linear | §6.2 |
+| ❌Jamais:gradient-card-mauve_fond_page | Interdit—réservé_cartes+page | §5.2/§6.1 |
 
-### 2bis.5 Placeholders texte (`::placeholder`)
+### 2bis.5 Placeholders(`::placeholder`)
 | Contexte | Couleur | Variable |
 |---|---|---|
-| **Champs `.c-input`** | Ivoire 35% opacité | `rgba(245,234,224,0.35)` |
-| ❌ **Jamais**: gris natif navigateur (9ca3af) | Interdit — toujours styliser | Champs orphelins sans `.c-input` = problème à corriger |
+| Champs_`.c-input` | Ivoire_35%_opacité | `rgba(245,234,224,0.35)` |
+| ❌Jamais:gris_natif_navigateur(9ca3af) | Interdit—toujours_styliser | Orphelins_sans_`.c-input`=à_corriger |
 
-### 2bis.6 Interdits absolus (trame de contrôle)
-- ❌ Créer couleur hex en dur sans passer par DESIGN.md révision formelle (ex: `#9ca3af`, `#2D1B3D`, `#453052`)
-- ❌ Token Tailwind parallèle (ex: `mauve-clair`, `gris-mauve`, `bg-mauve` ne sont jamais rédéfinis)
-- ❌ Surcharger `--color-*` au niveau CSS sans documenter ici
-- ❌ Ivoire comme fond (Phase 6.1 — **définitivement retiré**)
-- ❌ Couleur "par coïncidence" : Fruité pour erreur non-intentionnelle (utiliser `--color-error` à la place)
-- ❌ Placeholder en gris natif : ajouter classe `.c-input` pour hériter du style ivoire 35%
+### 2bis.6 Interdits_absolus(trame_de_contrôle)
+- ❌Créer_hex_en_dur_sans_révision(#9ca3af·#2D1B3D·#453052)
+- ❌Token_Tailwind_parallèle(mauve-clair·gris-mauve·bg-mauve)
+- ❌Surcharger_`--color-*`_CSS_sans_documenter
+- ❌Ivoire_fond(Phase_6.1—retiré_définitivement)
+- ❌Couleur_coïncidence:Fruité_erreur_non-intentionnelle→`--color-error`
+- ❌Placeholder_gris:ajouter_`.c-input`_pour_ivoire_35%
 
-### 2bis.7 Processus : ajouter/modifier une couleur
-1. **Audit**: justifier l'usage → document Slack ou issue
-2. **Design**: proposer teinte + variable → révision DESIGN.md formelle
-3. **Implémentation**: créer `--color-*` en CSS + documenter ici (§2bis)
-4. **Vérification**: lancer audit grep pour confirmer 0 hex orpheline
-```bash
-grep -r "#[0-9A-Fa-f]\{6\}" src/ --exclude-dir=vendor
-```
+### 2bis.7 Processus_révision_couleur
+1. **Audit**:justifier_usage→Slack/issue
+2. **Design**:proposer_teinte+variable→révision_formelle
+3. **Implémentation**:créer_`--color-*`_CSS+documenter_§2bis
+4. **Vérification**:audit_grep_0_hex_orpheline
 
 ---
 
