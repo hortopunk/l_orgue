@@ -1,106 +1,147 @@
 # Audit performance — L'Orgue (2026-08-24)
 
-Audit en lecture/mesure uniquement. **0 modification de code appliquée.** Logiciel lancé en conditions réelles via le launcher (`node launcher/launcher.js`, port 3847), mesures prises avec les API navigateur (Navigation Timing, Resource Timing, `PerformanceObserver` longtask, appels directs des fonctions Alpine exposées) et le Console tab.
+> **Document vivant.** L'audit initial (§5 et §6) a été mené le matin du 24/08/2026, sans modification de code. Les corrections et les conclusions révisées (§1 à §4) ont été ajoutées le même jour, après traitement. Les chiffres de l'audit initial sont conservés tels quels, y compris ceux qui se sont révélés faux — avec la correction en regard.
 
-## Méthodologie et limites (à lire avant les chiffres)
+## Bilan
 
-- **Navigateur de mesure** : Chromium (pane intégré à l'outil d'audit), pas Firefox. Firefox est la cible officielle du logiciel (cf. contexte projet) — les millisecondes brutes ne sont donc pas garanties identiques sur Firefox, mais les *causes* identifiées (volumétrie, nombre de nœuds DOM créés, JIT CSS au runtime) sont indépendantes du moteur et resteront valables.
-- **Le pane navigateur est resté hors-composition ("hidden") pendant une bonne partie de la session** (confirmé : `document.hidden === true`, captures d'écran impossibles — "the page is not compositing frames"). Conséquence pratique : `requestAnimationFrame` ne se déclenche jamais en tab masqué (throttling navigateur), donc les mesures de "paint settle" par double-rAF ont été abandonnées au profit de `performance.now()` autour d'appels synchrones + `PerformanceObserver({entryTypes:['longtask']})` — ces deux techniques ne sont **pas** affectées par le mode arrière-plan (le temps d'exécution JS réel n'est pas ralenti, seul le *déclenchement différé* de rAF/timers l'est). Aucune capture d'écran visuelle n'a donc pu être produite pour ce rapport ; tous les constats reposent sur des chiffres, pas sur une inspection visuelle du rendu.
-- **Périmètre couvert en profondeur** : chargement initial, Accueil Matières, Accueil Formules/Accords, Fiche Matière, Fiche Formule (petite et grosse), Builder (édition, petite et grosse formule), écran Matières non référencées (agrégation, filtres, groupement, analyse de candidats). **Non couvert en détail** (hors budget de cette passe) : les 4 formulaires de méthode École (Jean Carles, Simplifiée, Articulation Horizontale, Construction par Fonctions) au-delà du dashboard, l'écran Compatibilité, l'écran Import. À auditer séparément si Romain le souhaite.
-- Le chargement initial a été mesuré deux fois (reload complet) pour vérifier la reproductibilité — les deux mesures sont cohérentes (voir §1).
-- **Effet de bord détecté et corrigé en cours d'audit** : ouvrir le Builder sur une formule d'origine "bibliothèque" (`builderDemarrer('fm-nefs-641163')`, mesure du D2) a déclenché le comportement applicatif existant de fork silencieux vers une copie personnelle (`forkFormuleExterneEnPersonnel`, cf. app.js ~L2175) — comportement normal du logiciel en usage réel, mais non souhaité dans le cadre d'un audit "0 modification". L'autosave du launcher a persisté ce fork sur `data/data.json` (124 formules au lieu de 123). Détecté par comparaison avec l'archive automatique du launcher (`archive/data_24-08-2026_11-47-11.json`, prise juste avant cette écriture) et **corrigé immédiatement** : `data/data.json` restauré depuis cette archive, formule forkée supprimée, `data.json` revenu à son état exact d'avant l'audit (123 formules, vérifié champ par champ). Aucune autre partie des données n'a été affectée (matières, accords, exercices École, alias identiques bit à bit).
+| Défaut | Statut | Commit |
+|---|---|---|
+| **D1** — chargement initial lent | **Corrigé** — `window.load` 3251 → 688 ms | `a66c11f` |
+| **D4** — à-coups de l'analyse de candidats | **Corrigé** — 54/54 lots bloquants → 0/227 | `8cad924` |
+| **D3** — fiches détail | **Clos sans action** — dissous par la correction de D1 | — |
+| **D2** — Builder sur grosse formule | **Clos sans action** — dissous par la correction de D1 | — |
 
-## 1. Tableau des mesures
+Checkpoints de rollback : `37dc1df` (avant D1), `a66c11f` (avant D4).
+
+## 1. Corrections appliquées
+
+### D1 — chargement initial (`a66c11f`)
+
+**Traité** : la sous-cause « écrans montés via `x-show` » uniquement. Les 3 conteneurs qui concentraient 96 % des nœuds ont été convertis en `<template x-if>` : écran Matières (743 nœuds), écran Accords/Formules (2262), wrapper Paramètres et ses 5 sous-écrans imbriqués (591). Les fiches détail et le Builder n'étaient déjà plus concernés (`x-if` interne, 1 à 3 nœuds au repos).
+
+**Non traité** : la sous-cause « Tailwind Play CDN », écartée par décision de Romain — voir §4.
+
+| Mesure (3 chargements à froid) | Avant | Après |
+|---|---|---|
+| `window.load` | 3401 / 3220 / 3251 ms (médiane **3251**) | 767 / 645 / 688 ms (médiane **688**) |
+| Nœuds DOM au `load` | 3745 | 149 |
+
+**Coût reporté, mesuré et assumé** : les nœuds ne sont plus payés au démarrage mais au premier affichage de l'écran. La bascule vers Accords/Formules monte ses 2262 nœuds à la demande, soit **102 ms** de blocage unique — contre ~2,5 s économisées à chaque démarrage.
+
+Vérification : les 10 écrans plus les fiches et le Builder, avec contrôle des **styles calculés** et pas seulement du markup (les classes d'un écran monté tardivement doivent être générées à la volée par le `MutationObserver` du CDN conservé — aucune classe manquante constatée). Cycles montage/démontage répétés sans fuite de nœuds, liaisons `x-model` intactes après remontage, zéro erreur console, `data.json` inchangé.
+
+### D4 — à-coups de l'analyse de candidats (`8cad924`)
+
+**Cause** : le lot était de **25 entrées, taille fixe**. Une entrée coûtant ~9,8 ms (1349 noms × 68 matières actives), chaque lot durait 115 ms en médiane. Le découpage évitait le gel total mais pas les à-coups.
+
+**Correctif** : le lot est borné par un **budget de 25 ms** — on traite tant qu'il reste du budget, puis on rend la main. La durée d'un à-coup ne dépend donc plus du coût unitaire d'une entrée, qui varie avec la taille du catalogue et la machine. Une entrée en cours n'est jamais interrompue, et au moins une entrée est traitée par lot (sinon une entrée plus coûteuse que le budget bloquerait l'analyse indéfiniment).
+
+Mesuré à armes égales — même session, JIT chaud, même moteur de scoring, en rejouant l'ancien algorithme à côté du nouveau :
+
+| | Avant (lots de 25) | Après (budget 25 ms) |
+|---|---|---|
+| **Lots au-dessus de 50 ms** | **54 / 54** | **0 / 227** |
+| Lot médian | 115,4 ms | **27,3 ms** |
+| Lot p95 | 128,5 ms | 30,3 ms |
+| Lot max | 151,4 ms | **32,3 ms** |
+| Durée totale | 6,5 s | 7,3 s (**+12 %**) |
+
+Le +12 % est la contrepartie assumée : 227 rendus de main au lieu de 54, chacun payant le palier de ~4 ms qu'impose le navigateur aux `setTimeout` imbriqués.
+
+**Résultats inchangés** : comparaison entrée par entrée avec une passe séquentielle non découpée → **0 différence sur 1349**. Le moteur de scoring n'a pas été touché.
+
+**Correction d'une mesure de l'audit initial** : les 27,5 s et les lots de ~450 ms annoncés au §6 étaient une **première exécution à froid**, avant optimisation JIT — non reproductible. À chaud, l'ancien code tourne en 6,5 s avec des lots de 115 ms. Le défaut était réel (54 lots sur 54 au-dessus du seuil), mais son ampleur était surévaluée.
+
+## 2. Défauts clos sans action
+
+### D3 — fiches détail
+
+Remesuré après la correction de D1 :
+
+| Fiche | À l'audit | Après D1 |
+|---|---|---|
+| Fiche Matière | 150 ms | **0 ms** (aucun longtask) |
+| Fiche Formule, 4 ingrédients | 151 ms | **0 ms** |
+| Fiche Formule, 55 ingrédients | — | 54 ms |
+| Fiche Formule, 66 ingrédients — 1ʳᵉ ouverture | 523 ms | 100 ms |
+| Fiche Formule, 66 ingrédients — ouvertures suivantes | — | 56–64 ms |
+
+L'écart entre première ouverture et ouvertures suivantes isole deux coûts que l'audit initial avait confondus : ~40 ms de génération CSS Tailwind, payés une seule fois et amortis ensuite, et ~60 ms de création DOM/Alpine, seule part récurrente et donc seule part qu'un allègement du markup pourrait attaquer.
+
+**Gain réaliste d'une passe D3** : diviser par deux les nœuds par ligne d'ingrédient — déjà agressif — ferait passer le pire cas de ~60 à ~30 ms, sur 1 formule sur 187, pour une action déjà perçue comme instantanée (seuil de perception : 100 ms). En face : Risque Moyen sur un template partagé par les 187 accords et formules, donc revérification visuelle complète obligatoire. **Rapport gain/risque défavorable → clos.**
+
+### D2 — Builder sur grosse formule
+
+Mesuré directement, sans extrapolation et sans mutation de données : `builder.ingredients` est de l'état de composant, **hors de `data`**, donc hors du watcher d'autosave. L'état du Builder a été porté à 66 lignes en mémoire, l'écran monté, puis annulé.
+
+| Builder | À l'audit | Après D1 |
+|---|---|---|
+| 2 lignes | — | 0 ms (257 nœuds) |
+| 12 lignes | — | 0 ms (481 nœuds) |
+| **66 lignes** | **2200 ms** | **aucun longtask détecté** (1561 nœuds) |
+
+**Gain attendu d'une passe D2 : nul.** Il n'y a plus rien à récupérer. En face, c'était le défaut le plus risqué de l'audit : la solution la plus efficace (virtualisation) touche la liaison lecture/écriture entre chaque ligne et `builder.ingredients[]`, le tableau qui alimente `builderSauvegarder()`. Une erreur d'indexation y casserait la sauvegarde des ingrédients **silencieusement**. **Intérêt négatif → clos.**
+
+*Précision de mesure* : « aucun longtask détecté » signifie sous le seuil de 50 ms de l'API, pas exactement zéro. Les 66 lignes du test étaient des clones de 12 ingrédients réels — moins variées qu'une vraie grosse formule, mais le coût de rendu par ligne est identique.
+
+## 3. Erreur d'analyse de l'audit initial
+
+**D1 était la cause commune.** D2 et D3 n'étaient pas des défauts autonomes mais des symptômes du même problème : monter des nœuds dans une page qui en portait déjà 3745, avec le `MutationObserver` de Tailwind rescannant à chaque insertion et Alpine portant les effets de tous les écrans simultanément. En traitant la racine, les deux branches sont tombées sans être touchées.
+
+L'audit initial les avait classés comme trois défauts distincts, avec trois causes distinctes et trois solutions distinctes. C'était faux. La leçon méthodologique, pour les prochaines passes : **avant de chiffrer un coût de rendu local, neutraliser d'abord l'état global de la page** — sinon on mesure le contexte et non le composant, et on invente des défauts.
+
+Deux chiffres de l'audit se sont révélés être des artefacts de mesure plutôt que des défauts : les 2,2 s de D2 et les 523 ms de D3 (contexte de page saturée), auxquels s'ajoutent les 27,5 s de D4 (première exécution à froid).
+
+## 4. Ce qui reste ouvert
+
+- **Sous-cause 1 de D1 — retrait du Tailwind Play CDN**, non traitée. Elle suppose de générer le CSS via Tailwind CLI, alors que `package.json` et le README posent « aucune étape de build » comme principe d'architecture (dépendances vendorisées telles quelles dans `src/vendor/`). Arbitrage de Romain : ne pas y toucher pour l'instant. Le warning console `cdn.tailwindcss.com should not be used in production` subsiste donc à chaque chargement. Le montage à la demande (D1) ayant réduit la page à 149 nœuds au démarrage, ce moteur a beaucoup moins à mâcher qu'avant — il est désamorcé, pas retiré.
+- **Écrans jamais audités** : les 4 formulaires de méthode École (Jean Carles, Simplifiée, Articulation Horizontale, Construction par Fonctions) au-delà du dashboard, l'écran Compatibilité, l'écran Import.
+- **Dette de test** : aucune formule `personnelle` ne dépasse 12 ingrédients, et ouvrir une formule `bibliotheque` dans le Builder déclenche le fork qui écrit dans `data.json`. Contournée ici en gonflant `builder.ingredients` en mémoire, mais toute mesure future du Builder sur grosse formule se heurtera au même obstacle.
+
+## 5. Méthodologie et limites
+
+- **Navigateur de mesure** : Chromium (pane intégré à l'outil), pas Firefox. Firefox est la cible officielle du logiciel — les millisecondes brutes ne sont donc pas garanties identiques, mais les causes identifiées (nombre de nœuds créés, JIT CSS au runtime, coût unitaire du scoring) sont indépendantes du moteur.
+- **Le pane navigateur est resté hors-composition (« hidden ») pendant toute la session** (confirmé : `document.hidden === true`, captures d'écran impossibles). Conséquence : `requestAnimationFrame` ne se déclenche pas en tab masqué, donc les mesures de « paint settle » par double-rAF ont été abandonnées au profit de `performance.now()` autour d'appels synchrones et de `PerformanceObserver({entryTypes:['longtask']})` — deux techniques que le mode arrière-plan n'affecte pas (le temps d'exécution JS réel n'est pas ralenti, seul le déclenchement différé des timers l'est). **Aucune capture visuelle n'a pu être produite** : tous les constats reposent sur des chiffres et sur les styles calculés, jamais sur une inspection visuelle du rendu. Une relecture visuelle par Romain reste souhaitable.
+- **Seuils de référence** : <100 ms = perçu instantané, 100–300 ms = perceptible mais acceptable, 300 ms–1 s = gênant, >1 s = interruption de flux. Un « longtask » navigateur est par définition ≥50 ms de blocage du thread principal.
+- **Effet de bord détecté et corrigé pendant l'audit initial** : ouvrir le Builder sur une formule `bibliotheque` (`builderDemarrer('fm-nefs-641163')`) a déclenché le fork silencieux vers une copie personnelle (`forkFormuleExterneEnPersonnel`) — comportement normal du logiciel, mais non voulu dans un audit sans modification. L'autosave a persisté ce fork (124 formules au lieu de 123). Détecté par comparaison avec l'archive automatique du launcher (`archive/data_24-08-2026_11-47-11.json`) et corrigé immédiatement : `data.json` restauré, vérifié champ par champ. Toutes les mesures ultérieures ont été faites sur formules `personnelle` ou en mémoire, et `data.json` est resté intact.
+
+## 6. Mesures de l'audit initial (état du 24/08 au matin, avant corrections)
+
+Conservées comme trace. Les lignes marquées ⚠️ se sont révélées être des artefacts de mesure — voir §3.
 
 | Écran / Action | Métrique mesurée | Valeur | Seuil franchi |
 |---|---|---|---|
-| Chargement initial (mesure 1) | `window.load` (Navigation Timing) | 3090 ms | **O** (>1s) |
-| Chargement initial (mesure 2, reload) | `window.load` | 4850 ms | **O** (>1s) |
+| Chargement initial (mesure 1) | `window.load` | 3090 ms | **O** |
+| Chargement initial (mesure 2) | `window.load` | 4850 ms | **O** |
 | Chargement initial | Dernière requête réseau terminée (fonts) | 818–861 ms | — |
-| Chargement initial | Écart réseau-fini → `load` (donc 100% CPU) | 2325–3989 ms | **O** |
+| Chargement initial | Écart réseau-fini → `load` (donc 100 % CPU) | 2325–3989 ms | **O** |
 | Chargement initial | `DOMContentLoaded` | 765–813 ms | Non |
 | Chargement initial | fetch + `JSON.parse()` de `data.json` (1,12 Mo) | 86 ms | Non |
 | Chargement initial | `_normaliserDataChargee()` (69 matières + 187 accords/formules) | 14,6 ms | Non |
-| Chargement initial | Nœuds DOM juste après `load` (1 seul écran visible) | 1604 | Info |
-| Console (tous écrans) | Warning répété à chaque chargement | `cdn.tailwindcss.com should not be used in production` | **O** (signal officiel Tailwind) |
+| Console (tous écrans) | Warning répété à chaque chargement | `cdn.tailwindcss.com…` | **O** |
 | Console (tous écrans testés) | Erreurs JS | 0 | Non |
-| Accueil Matières (68/69) | `matieresFiltrees()` (recherche texte) | 1,5–2,7 ms | Non |
-| Accueil Formules (123 formules) | `formulesUniquementFiltrées()` | 3,2 ms | Non |
-| Accueil Accords (64 accords) | `accordsFiltrés()` | 0,3–1 ms | Non |
-| Accueil Formules/Accords (187 items) | `_calculerRepartitionFamillesParId()` passe froide sur tous les items | 4,4 ms total (mémoïsé ensuite, 0 ms) | Non |
-| Fiche Matière (détail) | Montage (`x-if`) : nœuds DOM ajoutés / longtask | +146 nœuds / 150 ms | Limite (~150ms, seuil perceptible) |
-| Fiche Formule détail, 4 ingrédients | Longtask montage+démontage | 151 ms | Limite |
-| Fiche Formule détail, 66 ingrédients ("NEFS 641163") | Longtask montage | 523 ms / +1997 nœuds DOM | **O** (>500ms) |
-| Builder (édition), 4 ingrédients | (non isolé séparément — coût comparable fiche détail) | — | — |
-| **Builder (édition), 66 ingrédients** | **Longtasks cumulés au montage** | **1696 + 113 + 391 = 2200 ms / +3191 nœuds DOM** | **O (sévère, >2s)** |
-| Builder | `builderCalculerRepartitionFamilles()` seule (66 ingrédients) | 1,77 ms/appel | Non (n'explique pas le coût ci-dessus) |
-| Builder | Autocomplete ingrédient (`builderIngredientsAutocomplete()`) | O(69), négligeable | Non |
-| Non référencées (agrégation) | `getMatieresNonReferenceesAgregees()` (1349 entrées, 4145 ingrédients scannés) | 0,2 ms (mémoïsé) | Non |
-| Non référencées | `nonReferenceesFiltrees()` (texte + filtre candidat) | 3,2–3,9 ms | Non |
-| Non référencées | Pagination | 50 items/page rendus (pas 1464) | Non — bonne pratique déjà en place |
-| **Non référencées — "Analyser les candidats"** | **Durée totale (1349 entrées × 69 matières actives, scoring flou)** | **27,5 s** (mesuré en conditions réelles) | **O** |
-| Non référencées — Analyse candidats | Longtasks par lot (54 lots de 25 entrées, `setTimeout(0)` entre lots) | ~400–500 ms/lot, max 906 ms | **O** (chaque lot dépasse largement le seuil de fluidité ~50-100ms) |
-| École (dashboard) | Rendu dashboard + historique (3 exercices) | Rapide, pas de longtask notable | Non |
+| Accueil Matières (68/69) | `matieresFiltrees()` | 1,5–2,7 ms | Non |
+| Accueil Formules (123) | `formulesUniquementFiltrées()` | 3,2 ms | Non |
+| Accueil Accords (64) | `accordsFiltrés()` | 0,3–1 ms | Non |
+| Formules/Accords (187 items) | `_calculerRepartitionFamillesParId()`, passe froide | 4,4 ms total (mémoïsé ensuite) | Non |
+| ⚠️ Fiche Matière | Longtask montage | 150 ms | *artefact — 0 ms après D1* |
+| ⚠️ Fiche Formule, 4 ingrédients | Longtask montage | 151 ms | *artefact — 0 ms après D1* |
+| ⚠️ Fiche Formule, 66 ingrédients | Longtask montage | 523 ms / +1997 nœuds | *artefact — 56–64 ms après D1* |
+| ⚠️ **Builder, 66 ingrédients** | Longtasks cumulés au montage | **2200 ms / +3191 nœuds** | *artefact — non détectable après D1* |
+| Builder | `builderCalculerRepartitionFamilles()` (66 ingr.) | 1,77 ms/appel | Non |
+| Non référencées | `getMatieresNonReferenceesAgregees()` (1349 entrées) | 0,2 ms (mémoïsé) | Non |
+| Non référencées | `nonReferenceesFiltrees()` | 3,2–3,9 ms | Non |
+| Non référencées | Pagination | 50 items/page (pas 1464) | Non — déjà bien fait |
+| ⚠️ **Non référencées — analyse candidats** | Durée totale | **27,5 s** | *exécution à froid — 6,5 s à chaud* |
+| ⚠️ Non référencées — analyse candidats | Longtask par lot | ~400–500 ms, max 906 ms | *à froid — 115 ms médian à chaud* |
+| École (dashboard) | Rendu dashboard + historique | Pas de longtask notable | Non |
 
-*Seuils de référence utilisés : <100ms = perçu instantané, 100–300ms = perceptible mais acceptable, 300ms–1s = gênant, >1s = interruption de flux ; un "longtask" navigateur est par définition ≥50ms de blocage du thread principal.*
+## 7. Ce qui était déjà bien optimisé (ne pas re-toucher sans raison)
 
-## 2. Liste des défauts identifiés
+Plusieurs endroits du code portent des commentaires de passes de perf antérieures, et les mesures les confirment efficaces : mémoïsation par version de données (`_memoParVersion`) sur `getMatieresNonReferenceesAgregees()` et `nonReferenceesGroupes()`, debounce 250 ms sur les champs de recherche, pagination 50/page sur l'écran Non référencées, index inversé pour le groupement par similarité de noms (évite 1464² comparaisons). Ces éléments n'ont jamais figuré dans la liste des défauts : ils fonctionnent comme prévu, mesuré à l'appui.
 
-- **D1 — Chargement initial lent (2,3 à 4,0 s de travail CPU pur, sans aucune activité réseau)**
-- **D2 — Builder : gel de ~2,2 s à l'ouverture d'une formule à 66 ingrédients**
-- **D3 — Fiches détail (Matière/Formule) : coût d'ouverture qui grossit avec le nombre d'ingrédients, jusqu'à 523 ms**
-- **D4 — "Analyser les candidats" (Non référencées) : à-coups de ~450 ms toutes les 450 ms pendant 27,5 s**
+## 8. Piste identifiée, non traitée
 
-Aucun défaut structurel trouvé sur : Accueil Matières, Accueil Formules/Accords, l'agrégation et les filtres de l'écran Non référencées, le calcul de répartition des familles pris isolément, l'École (dashboard). Ces zones portent déjà de nombreuses traces de passes d'optimisation antérieures (mémoïsation par version de données, debounce 250ms, pagination, index inversé pour le groupement) — confirmées efficaces par mesure directe.
+L'analyse de candidats reste à 7,3 s. La masse de calcul est dans `_scoreMatiereExterne`, qui reconstruit les libellés comparables et re-normalise/re-tokenise le nom de **chaque matière** pour **chacun des 1349 noms**, alors que cette part ne dépend que de la matière — soit ~68 valeurs recalculées 1349 fois. Les mémoïser ramènerait vraisemblablement l'analyse bien en dessous de la seconde.
 
-## 3. Détail par défaut — cause, solutions, risque de régression
-
-Classés par risque de régression **croissant** (de la correction la plus sûre à la plus large).
-
-### D4 — Analyse candidats (Non référencées) : à-coups de ~450 ms par lot — Risque **Faible**
-
-**Cause précise (mesurée)** : `lancerAnalyseCandidats()` (app.js) traite les 1349 entrées par lots de 25 (`setTimeout(0)` entre lots, pour ne pas geler l'interface en une seule fois — déjà un correctif documenté dans le code, mesuré à 36,5 s en bloc avant chunking). Mais **chaque lot de 25 est lui-même une tâche synchrone de 400 à 906 ms** (`PerformanceObserver` longtask confirmé), soit 8 à 18× le seuil de fluidité perceptible. Le découpage évite le gel total, mais ne le rend pas fluide : pendant les 27,5 s de l'opération, l'utilisateur ressent un à-coup net environ deux fois par seconde s'il essaie d'interagir ailleurs (scroll, clic).
-
-**Solution(s) possibles** :
-- Réduire la taille du lot (ex. 5 au lieu de 25) : le total prendra un peu plus longtemps (overhead de plus de `setTimeout`) mais chaque à-coup individuel passera sous ~100 ms, imperceptible. Changement isolé à une constante dans une seule fonction.
-- Alternative plus ambitieuse : déplacer le scoring dans un Web Worker (aucun gel du tout, même par à-coups) — plus de travail, mais même périmètre (1 fonction, 1 écran), 0 changement de données.
-
-**Risque** : Faible — isolé à une seule fonction, un seul écran (Non référencées), 0 changement de structure de données ni de logique métier partagée. Aucune autre partie de l'app ne dépend du minutage interne du chunking.
-
-### D3 — Fiches détail Matière/Formule : coût croissant avec le nombre d'ingrédients — Risque **Moyen**
-
-**Cause précise (mesurée)** : le montage (`x-if`) de la fiche détail crée un nœud DOM (avec ses directives Alpine à compiler) pour chaque champ affiché ; pour une Formule, cela inclut une ligne complète par ingrédient. Mesuré : 151 ms pour 4 ingrédients (coût fixe de la fiche) vs 523 ms pour 66 ingrédients (+1997 nœuds DOM) — soit environ 6 ms de coût marginal par ingrédient en plus d'un socle fixe ~150 ms. Ce n'est pas la volumétrie globale (69/123/64) qui est en cause, mais la taille *individuelle* de certaines formules réelles (jusqu'à 66 ingrédients).
-
-**Solution(s) possibles** :
-- Alléger le markup par ligne d'ingrédient dans la fiche détail (moins de wrappers, factoriser des classes Tailwind répétées) — gain mécanique sur le nombre de nœuds créés.
-- Différer/étaler le rendu des lignes au-delà d'un certain seuil (ex. au-delà de 20 ingrédients, rendre le reste après un `setTimeout(0)`), même logique que D4.
-
-**Risque** : Moyen — le template de fiche détail est un composant partagé par **tous** les accords et formules (pas juste un écran isolé), donc toute modification de son markup doit être revérifiée sur plusieurs formules de tailles différentes pour ne rien casser visuellement. Reste en lecture seule (pas de logique d'écriture touchée), donc pas de risque sur la sauvegarde des données.
-
-### D2 — Builder : ~2,2 s de gel à l'ouverture d'une grosse formule — Risque **Moyen à Élevé**
-
-**Cause précise (mesurée)** : ouvrir l'édition (`builderDemarrer()`) de la formule à 66 ingrédients ajoute 3191 nœuds DOM en trois longtasks consécutifs (1696 ms + 113 ms + 391 ms = 2,2 s). Le calcul métier lui-même (`builderCalculerRepartitionFamilles()`) ne coûte que 1,77 ms/appel — **la cause n'est pas le calcul, c'est la création + compilation Alpine de ~48 nœuds DOM par ligne d'ingrédient** (champ autocomplete, champ poids/parts, sélecteur d'unité, 3 boutons de flag, bouton supprimer, badges alias/qualité d'import), soit ~3200 nœuds à instancier et rendre réactifs d'un coup pour une formule à 66 lignes. C'est le pire temps de gel mesuré sur l'ensemble de l'audit.
-
-**Solution(s) possibles** :
-- Alléger le markup par ligne (même logique que D3, mais plus impactant ici car le Builder a plus d'éléments interactifs par ligne que la fiche lecture seule).
-- Rendu progressif : monter d'abord les N premières lignes, puis le reste par lots (`setTimeout`/`requestIdleCallback`), à l'image de D4 — complexifie l'état du Builder pendant le montage.
-- Virtualisation de la liste (ne rendre que les lignes visibles à l'écran, ex. 15-20 sur 66) — gain maximal mais nécessite de réécrire la façon dont les lignes sont itérées et liées aux données (`x-model` par ligne).
-
-**Risque** : Moyen si la solution reste un allègement de markup pur (composant Builder partagé par tous les accords/formules en création ET édition, donc à revérifier largement, mais sans toucher aux données ni à la sauvegarde). **Élevé** si la solution retenue est la virtualisation : elle touche directement la façon dont chaque ligne est liée en lecture/écriture à `builder.ingredients[]` — tableau qui alimente ensuite `builderSauvegarder()` (persistance réelle des formules). Une erreur d'indexation lors d'un rendu virtualisé (lignes visibles ≠ lignes réelles du tableau) casserait silencieusement la sauvegarde des ingrédients — composant partagé, logique métier de sauvegarde en jeu.
-
-### D1 — Chargement initial : 2,3 à 4,0 s de travail CPU pur après la fin du réseau — Risque **Élevé**
-
-**Cause précise (mesurée + inspection du code)** : la dernière requête réseau (polices) se termine à 818–861 ms, mais `window.load` ne se déclenche qu'à 3090–4850 ms selon la mesure — soit 2,3 à 4,0 secondes de travail 100% CPU sans la moindre activité réseau pendant ce temps. Deux causes concrètes identifiées dans le code, cohérentes avec cet écart :
-1. `src/vendor/tailwind.js` (407 Ko, Tailwind Play CDN) est chargé **sans `defer`**, en tête de page — bloquant le parsing du reste du HTML — et exécute un moteur de compilation CSS **au runtime dans le navigateur** (confirmé par le warning console reproductible à chaque chargement : *"cdn.tailwindcss.com should not be used in production"*). Ce moteur utilise un `MutationObserver` qui réagit à chaque insertion de nœud DOM par Alpine (69 matières + toutes les sections d'écran) pour régénérer les classes CSS manquantes.
-2. Les scripts applicatifs déférés totalisent ~510 Ko non minifiés (`app.js` 328 Ko, `school.js` 101 Ko, `alias-matching.js` 27 Ko, `alpine.min.js` 54 Ko) à parser/exécuter à chaque chargement, plus le montage réactif Alpine initial de **toutes** les sections d'écran (Matières, Formules, École, Paramètres, etc. utilisent `x-show`, pas `x-if` — confirmé : le contenu "Matières premières (68)" reste présent dans l'arbre DOM même quand l'écran actif est "Paramètres"), donc le premier rendu compile les directives de bien plus que le seul écran visible.
-
-**Solution(s) possibles** (risque croissant à l'intérieur même de ce défaut) :
-- Minifier `app.js`/`school.js`/`alias-matching.js` (aucun changement de comportement, juste la taille du fichier servi) — geste isolé, faible risque en soi, mais n'agit que sur une fraction du problème (le parsing/download, pas le JIT Tailwind ni le montage x-show).
-- Pré-compiler Tailwind en feuille CSS statique (build step une fois, via Tailwind CLI) au lieu du Play CDN — supprime le `MutationObserver` runtime et le warning console. Nécessite de vérifier qu'aucune classe utilitaire n'est perdue (les classes générées dynamiquement dans des chaînes JS, ex. `':style'` avec couleurs calculées, ne sont pas concernées ici car ce sont des styles inline, pas des classes Tailwind).
-- Restructurer les écrans principaux en `x-if`/`<template>` au lieu de `x-show` pour ne monter que l'écran actif — gain potentiellement le plus large sur le temps de premier rendu, mais touche la structure de navigation partagée par **tous** les écrans de l'application (bannières de restauration, sous-navigation Paramètres, transitions entre écrans) : c'est le changement qui a la plus grande surface de test et le plus fort risque de régression visible partout si une transition d'écran est cassée.
-
-**Risque** : Élevé dans son ensemble — même la solution la plus prudente (retrait du Tailwind Play CDN) change la façon dont **tout** le CSS de l'application est produit, ce qui a un rayon d'effet global (tous les écrans, tout le temps) et nécessite une revérification visuelle complète de l'application avant d'être déployé avec confiance. La solution `x-if` pousse ce risque plus loin encore en touchant la logique de navigation elle-même.
-
-## Note de méthode : ce qui est déjà bien optimisé (ne pas re-toucher sans raison)
-
-Plusieurs endroits du code portent des commentaires de passes de perf antérieures, et les mesures de cet audit les confirment efficaces à ce jour : mémoïsation par version de données (`_memoParVersion`) sur `getMatieresNonReferenceesAgregees()` et `nonReferenceesGroupes()`, debounce 250 ms sur les champs de recherche, pagination 50/page sur l'écran Non référencées (au lieu de rendre 1464 lignes), index inversé pour le groupement par similarité de noms (évite 1464² comparaisons). Ces éléments ne figurent pas dans la liste des défauts : ils fonctionnent comme prévu, mesuré à l'appui.
+Non fait : cela touche le moteur de scoring **partagé** avec la popup de correspondance et le regroupement (Risque Moyen), et un cache mal clé changerait les candidats proposés à l'utilisateur — un défaut silencieux et bien plus grave qu'une lenteur. Candidat sérieux pour une passe dédiée.
