@@ -198,6 +198,14 @@
         <button type="button" class="btn-action-standard mb-0"
                 x-show="currentScreen === 'formule_detail' && getFormuleById(formules.detailId)"
                 @click="fermerDetailFormule()">&larr; Retour aux formules</button>
+        <!-- PHASE ÉDITION PAGE PLEINE (audit 23/08/2026) — même bandeau fixe que les
+             3 boutons ci-dessus, pour l'écran d'édition formules/accords (remplace
+             l'ancienne modale Builder). Texte dynamique : retour à la fiche si on
+             éditait/versionnait une fiche existante, retour à la liste si création. -->
+        <button type="button" class="btn-action-standard mb-0"
+                x-show="currentScreen === 'formule_edit'"
+                @click="builderAnnuler()"
+                x-text="(builder.editingId || builder.parentId) ? '← Retour à la fiche' : '← Retour aux formules'"></button>
       </div>
 
       <nav class="nav-items flex items-center gap-8" x-show="dataLoaded">
@@ -2556,12 +2564,12 @@
                 <div @click="ouvrirDetailFormule(accord.id)"
                      class="c-card c-card--accent cursor-pointer c-stagger-item"
                      :style="'--c-card-accent:' + getCouleurBlendFormule(accord.id) + '; animation-delay:' + (Math.min(_idx, 15) * 40) + 'ms'">
-                  <div class="flex items-center justify-between mb-2 gap-2">
-                    <div class="flex items-center gap-2">
-                      <h4 x-text="accord.nom" class="c-card-nom mb-0"></h4>
-                    </div>
-                    <span class="shrink-0 t2 uppercase px-2 py-1 rounded bg-ivoire/10 text-ivoire/70"
-                          x-text="accord.origin === 'personnelle' ? 'Personnel' : 'Externe'"></span>
+                  <!-- PHASE audit 23/08/2026 (demande Romain) — badges Personnel/Externe et
+                       Statut retirés de la card liste : redondants avec les filtres ORIGINE/
+                       STATUT déjà actifs (le tri classe déjà l'information), restent visibles
+                       en fiche détail. -->
+                  <div class="mb-2">
+                    <h4 x-text="accord.nom" class="c-card-nom mb-0"></h4>
                   </div>
                   <!-- PHASE 6.1.14 — familles principale/secondaire (jusqu'à 2), données déjà
                        calculées (getRepartitionFamillesFormule() / blend HSL, DESIGN.md 1.3),
@@ -2584,7 +2592,6 @@
                             x-text="formules.sortBy === 'correspondance' ? getLibelleCorrespondance(accord) : getNbIngredientsNonReferences(accord) + ' à faire correspondre'"></span>
                       <!-- Badge conclusion École (1.3.5) — présent uniquement si issu d'une conversion -->
                       <span x-show="accord.conclusion_ecole" class="c-badge-conclusion" :class="'c-badge-conclusion--' + accord.conclusion_ecole" x-text="getLabelConclusion(accord.conclusion_ecole)"></span>
-                      <span class="c-badge-status" :class="'c-badge-status--' + (accord.statut === 'validée' ? 'validee' : accord.statut === 'archivée' ? 'archivee' : accord.statut === 'exercice' ? 'exercice' : 'brouillon')" x-text="accord.statut"></span>
                     </div>
                   </div>
                 </div>
@@ -2614,12 +2621,12 @@
                 <div @click="ouvrirDetailFormule(formule.id)"
                      class="c-card c-card--accent cursor-pointer c-stagger-item"
                      :style="'--c-card-accent:' + getCouleurBlendFormule(formule.id) + '; animation-delay:' + (Math.min(_idx, 15) * 40) + 'ms'">
-                  <div class="flex items-center justify-between mb-2 gap-2">
-                    <div class="flex items-center gap-2">
-                      <h4 x-text="formule.nom" class="c-card-nom mb-0"></h4>
-                    </div>
-                    <span class="shrink-0 t2 uppercase px-2 py-1 rounded bg-ivoire/10 text-ivoire/70"
-                          x-text="formule.origin === 'personnelle' ? 'Personnel' : 'Externe'"></span>
+                  <!-- PHASE audit 23/08/2026 (demande Romain) — badges Personnel/Externe et
+                       Statut retirés de la card liste : redondants avec les filtres ORIGINE/
+                       STATUT déjà actifs (le tri classe déjà l'information), restent visibles
+                       en fiche détail. -->
+                  <div class="mb-2">
+                    <h4 x-text="formule.nom" class="c-card-nom mb-0"></h4>
                   </div>
                   <!-- PHASE 6.1.14 — familles principale/secondaire (jusqu'à 2), voir commentaire
                        identique sur la card Accords ci-dessus. -->
@@ -2638,7 +2645,6 @@
                     <span class="text-ivoire/50" x-text="getPoidsTotalFormule(formule).toFixed(1) + ' parts'"></span>
                   </div>
                   <div class="flex items-center gap-2 flex-wrap">
-                    <span class="c-badge-status" :class="'c-badge-status--' + (formule.statut === 'validée' ? 'validee' : formule.statut === 'archivée' ? 'archivee' : formule.statut === 'exercice' ? 'exercice' : 'brouillon')" x-text="formule.statut"></span>
                     <!-- Badge conclusion École (1.3.5) — présent uniquement si issu d'une conversion -->
                     <span x-show="formule.conclusion_ecole" class="c-badge-conclusion" :class="'c-badge-conclusion--' + formule.conclusion_ecole" x-text="getLabelConclusion(formule.conclusion_ecole)"></span>
                     <!-- PHASE 6.2.3 — priorisation : formules à fort taux de matières non
@@ -2699,31 +2705,33 @@
                            jamais sur origin:"personnelle"). Rien affiché si absent. -->
                       <span x-show="getFormuleById(formules.detailId).createur" class="t2 text-ivoire/50 italic" x-text="'Source · ' + getFormuleById(formules.detailId).createur"></span>
                     </div>
-                    <!-- Navigation croisée fork externe ↔ personnel (PHASE Romain 23/08/2026).
-                         "Grand-mère" : présente uniquement sur une copie personnelle issue d'un
-                         fork (duplique_de_id renseigné) ET si la source existe toujours.
-                         "Petite-fille" : présentes sur l'externe ayant déjà donné lieu à ≥1 fork
-                         (duplique_vers_ids, tableau append-only — un même externe peut être
-                         forké plusieurs fois si l'utilisateur y revient). -->
+                    <!-- Navigation croisée fork externe → personnel (PHASE Romain 23/08/2026,
+                         simplifiée audit 23/08/2026). "Grand-mère" : présente uniquement sur
+                         une copie personnelle issue d'un fork (duplique_de_id renseigné) ET si
+                         la source existe toujours. Le lien "petite-fille" côté externe a été
+                         retiré : un externe n'a droit qu'à UNE seule petite-fille
+                         (forkFormuleExterneEnPersonnel la déduplique désormais), et cliquer sur
+                         "Éditer la composition" redirige déjà directement vers elle — ce bloc
+                         n'a donc plus lieu d'être sur la fiche externe. -->
                     <div class="flex flex-wrap gap-3 mt-2"
-                         x-show="getFormuleById(formules.detailId).duplique_de_id || (getFormuleById(formules.detailId).duplique_vers_ids || []).length > 0">
+                         x-show="getFormuleById(formules.detailId).duplique_de_id">
                       <template x-if="getFormuleById(formules.detailId).duplique_de_id && getFormuleById(getFormuleById(formules.detailId).duplique_de_id)">
                         <button type="button" class="t2 text-ivoire/50 hover:text-ivoire/80 underline decoration-dotted"
                                 @click="ouvrirDetailFormule(getFormuleById(formules.detailId).duplique_de_id)">
                           <span x-text="'Voir la grand-mère — ' + getFormuleById(getFormuleById(formules.detailId).duplique_de_id).nom"></span>
                         </button>
                       </template>
-                      <template x-for="pfId in (getFormuleById(formules.detailId).duplique_vers_ids || [])" :key="pfId">
-                        <template x-if="getFormuleById(pfId)">
-                          <button type="button" class="t2 text-ivoire/50 hover:text-ivoire/80 underline decoration-dotted"
-                                  @click="ouvrirDetailFormule(pfId)">
-                            <span x-text="'Voir la petite-fille — ' + getFormuleById(pfId).nom"></span>
-                          </button>
-                        </template>
-                      </template>
                     </div>
                   </div>
-                  <button type="button" class="btn-action-standard shrink-0" @click="builderDemarrer(formules.detailId)">Éditer la composition</button>
+                  <!-- Colonne d'actions (audit 23/08/2026) — "+ Nouvelle version" ajouté
+                       sous "Éditer la composition", même style/même action que celui du
+                       bloc Arborescence plus bas (conservé aux 2 endroits, demande Romain) :
+                       ouvre la popup de sélection de version de base plutôt que de verser
+                       automatiquement la version active. -->
+                  <div class="flex flex-col gap-2 shrink-0">
+                    <button type="button" class="btn-action-standard" @click="builderDemarrer(formules.detailId)">Éditer la composition</button>
+                    <button type="button" class="btn-action-standard" @click="ouvrirPopupNouvelleVersion(getRacineFormule(formules.detailId))">+ Nouvelle version</button>
+                  </div>
                 </div>
               </div>
 
@@ -2990,7 +2998,7 @@
                     </div>
                   </template>
                 </div>
-                <button type="button" @click="builderDemarrerNouvelleVersion(getRacineFormule(formules.detailId))" class="btn-action-standard">+ Nouvelle version</button>
+                <button type="button" @click="ouvrirPopupNouvelleVersion(getRacineFormule(formules.detailId))" class="btn-action-standard">+ Nouvelle version</button>
               </div>
 
               <!-- Boutons (1.3.4/1.3.12 — un seul sceau primaire par groupe d'actions,
@@ -3004,6 +3012,298 @@
                   <button type="button" class="btn-action-standard" @click="dupliquerFormule(formules.detailId)">Dupliquer</button>
                 </div>
                 <button type="button" class="btn-action-standard" style="color:#E53935;border-bottom-color:rgba(229,57,53,0.4)" @click="supprimerFormule(formules.detailId)">Supprimer</button>
+              </div>
+            </div>
+          </template>
+
+          <!-- Popup "choisir la version à versionner" (format École c-modal-overlay/
+               c-modal-card, cf. ecole.conversion plus haut — audit 23/08/2026).
+               Ouverte par ouvrirPopupNouvelleVersion() (app.js) depuis les 2 boutons
+               "+ Nouvelle version" (entête + bloc Arborescence). Liste la mère + toutes
+               les versions de la famille, pré-sélectionne la version active (repli
+               mère si aucune ne l'est). Le label appliqué au clic sur "Confirmer" suit
+               la mécanique décrite par Romain (_prochainLabelDepuis(), app.js) : verser
+               la mère → prochain entier racine (1, 2, 3…) ; verser un label finissant
+               par un CHIFFRE → lettre accolée (1 → 1A, 1B, 1C…) ; verser un label
+               finissant par une LETTRE → chiffre en point (1B → 1B.1, 1B.2…). -->
+          <div x-show="formules.popupNouvelleVersion.open" x-transition @click.self="fermerPopupNouvelleVersion()" class="c-modal-overlay" x-cloak>
+            <template x-if="formules.popupNouvelleVersion.open && getFormuleById(formules.popupNouvelleVersion.racineId)">
+              <div class="c-modal-card" style="max-width:28rem">
+                <button type="button" class="c-modal-close" @click="fermerPopupNouvelleVersion()">&times;</button>
+                <h3 class="font-display mb-4">Nouvelle version</h3>
+
+                <label class="t1 uppercase block mb-2" style="color:rgba(245,234,224,0.6)">Version à versionner</label>
+                <select class="c-input mb-4" x-model="formules.popupNouvelleVersion.baseId">
+                  <option :value="formules.popupNouvelleVersion.racineId" x-text="'Mère — ' + getFormuleById(formules.popupNouvelleVersion.racineId).nom"></option>
+                  <template x-for="version in getVersions(formules.popupNouvelleVersion.racineId)" :key="version.id">
+                    <option :value="version.id" x-text="'Version ' + version.version_label + (version.est_version_active ? ' (active)' : '')"></option>
+                  </template>
+                </select>
+
+                <p class="t2 mb-4" style="color:rgba(245,234,224,0.5)">
+                  La nouvelle version reprend la composition de la version choisie et
+                  reçoit automatiquement le label suivant dans sa lignée (ex. verser
+                  "1" trois fois donne 1A, 1B, 1C ; verser ensuite "1B" donne 1B.1).
+                </p>
+
+                <div class="flex justify-end gap-2">
+                  <button type="button" class="btn-action-standard" @click="fermerPopupNouvelleVersion()">Annuler</button>
+                  <button type="button" class="btn-action-majeure" @click="confirmerNouvelleVersion()"><span class="track-label">Confirmer</span></button>
+                </div>
+              </div>
+            </template>
+          </div>
+        </section>
+
+        <!-- Écran d'édition formules/accords — PHASE ÉDITION PAGE PLEINE (audit
+             23/08/2026) : remplace l'ancienne modale Builder (fixed inset-0, seule
+             fenêtre encore superposée pour créer/éditer une formule/accord). Même
+             mécanisme que les autres écrans dédiés (fiche matière, fiche formule) :
+             currentScreen dédié, bouton retour dans le bandeau fixe. Alimenté par
+             builderDemarrer() (création/édition) et builderDemarrerNouvelleVersion()
+             (nouvelle version), qui posent tous deux currentScreen = 'formule_edit'. -->
+        <section x-show="dataLoaded && currentScreen === 'formule_edit'" class="screen">
+          <template x-if="currentScreen === 'formule_edit'">
+            <div class="space-y-6">
+              <!-- Bouton retour déplacé dans le bandeau fixe (cf. <header> en tête de
+                   document), même convention que les autres écrans dédiés. -->
+
+              <nav class="nav-items">
+                <span x-text="builder.editingId ? ('Modifier — ' + builder.nom) : (builder.parentId ? ('Nouvelle version — ' + builder.nom) : (builder.type === 'accord' ? 'Nouvel accord' : 'Nouvelle formule'))"></span>
+              </nav>
+
+              <div class="c-card">
+                <!-- BUGFIX (audit 23/08/2026) — titre figé sur "Nouvelle formule" quelle que
+                     soit builder.type (préexistant à la modale d'origine) : accorder un
+                     "Nouvel accord" affichait toujours "Nouvelle formule". Distingue désormais
+                     accord/formule sur les 3 branches, comme le fil d'ariane juste au-dessus. -->
+                <h3 x-text="builder.editingId
+                              ? ('Modifier ' + (builder.type === 'accord' ? 'l’accord' : 'la formule'))
+                              : (builder.parentId
+                                  ? ('Nouvelle version — ' + (builder.type === 'accord' ? 'accord' : 'formule'))
+                                  : (builder.type === 'accord' ? 'Nouvel accord' : 'Nouvelle formule'))"
+                    class="mb-6"></h3>
+
+                <!-- Champs formule (PHASE 6.1.17 — champ Catégorie retiré, déprécié : voir
+                     RAPPORT_AUDIT_6_1_D_categorie.md) -->
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                  <div>
+                    <label class="t1 uppercase text-ivoire/60 block mb-2">Nom *</label>
+                    <input type="text" x-model="builder.nom" placeholder="Ex: Accord bois-ambré n°3" class="c-input t1">
+                  </div>
+                  <div>
+                    <label class="t1 uppercase text-ivoire/60 block mb-2">Statut</label>
+                    <select x-model="builder.statut" class="c-input t1">
+                      <option value="brouillon">Brouillon</option>
+                      <option value="validée">Validée</option>
+                      <option value="archivée">Archivée</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Autocomplete ajout ingrédient -->
+                <div class="mb-4 relative">
+                  <label class="t1 uppercase text-ivoire/60 block mb-2">Ajouter un ingrédient</label>
+                  <input type="text" x-model="builder.ingredientSearchText" placeholder="Rechercher une matière première..." class="c-input t1">
+                  <div x-show="builder.ingredientSearchText.trim().length > 0"
+                       class="absolute z-10 w-full mt-1 border border-ivoire/10 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background: var(--color-bg-primary)">
+                    <template x-for="m in builderIngredientsAutocomplete()" :key="m.id">
+                      <div @click="builderAjouterIngredient(m.id)" class="flex items-center justify-between gap-2 p-3 hover:bg-ivoire/10 cursor-pointer t1">
+                        <span x-text="m.nom" class="text-ivoire"></span>
+                        <!-- PHASE 7.5 (R4) : le badge lisait un champ famille alors vide — texte
+                             systématiquement absent. Passe par getFamilleMatiere() (→ famille_olfactive,
+                             sinon 'Inconnue'), et la couleur par getCouleurFamille() sur ce MÊME
+                             résultat, comme partout ailleurs. -->
+                        <span :style="'background-color:' + getCouleurFamille(getFamilleMatiere(m))" class="badge-famille t2">
+                          <span x-text="getFamilleMatiere(m)"></span>
+                        </span>
+                      </div>
+                    </template>
+                    <div x-show="builderIngredientsAutocomplete().length === 0" class="p-3 text-ivoire/50 t1">
+                      Aucun résultat
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Liste des ingrédients -->
+                <!-- PHASE PARTS (Romain 23/08/2026) — colonne "Unité" retirée (l'unité n'est plus
+                     un choix : une formule s'écrit toujours en parts). Ses 2 colonnes sont
+                     redistribuées à Poids (2→3) et % (2→3) ; le total reste 16, aucun autre
+                     col-span ne bouge. L'en-tête "Poids" reste non suffixé : les parts sont
+                     l'unité implicite de saisie, les grammes n'apparaissent qu'en sortie de
+                     scaling (fiche détail). -->
+                <div class="mb-2 grid grid-cols-16 gap-2 px-2 t2 uppercase text-ivoire/60">
+                  <div class="col-span-4">Matière</div>
+                  <div class="col-span-3">Poids</div>
+                  <div class="col-span-3">%</div>
+                  <div class="col-span-3">Flag</div>
+                  <div class="col-span-2">Notes</div>
+                  <div class="col-span-1"></div>
+                </div>
+                <div class="mb-4 space-y-2">
+                  <template x-for="(ing, idx) in builder.ingredients" :key="idx">
+                    <div class="grid grid-cols-16 gap-2 items-start p-2 bg-[#1F1329] rounded">
+                      <div class="col-span-4 flex items-center gap-2 t1">
+                        <span class="w-3 h-3 rounded-full inline-block shrink-0"
+                              :style="'background-color:' + getCouleurFamille(getFamilleMatiere(getMatiereById(ing.matiere_id)))"></span>
+                        <div>
+                          <!-- PHASE 2.2 (complément, décision Romain) — repli sur ing.matiere_nom :
+                               666 des 705 ingrédients en parts ne sont pas résolus (matiere_id null)
+                               et s'affichaient tous "N/A", rendant leur poids éditable mais leur
+                               identité invisible. Le nom externe est pourtant présent en donnée.
+                               Même motif que la fiche détail, qui affichait déjà correctement
+                               ing.matiere_nom pour un ingrédient non résolu. Italique quand non
+                               résolu, pour rester distinct d'une matière réellement liée. -->
+                          <span x-text="getMatiereById(ing.matiere_id)?.nom || ing.matiere_nom || 'N/A'"
+                                class="text-ivoire/90" :class="{ 'italic text-ivoire/70': !ing.matiere_id }"></span>
+                          <!-- D-3 — lisait `getMatiereById(ing.matiere_id)?.original_reference`,
+                               c'est-à-dire le champ sur la MATIÈRE. `original_reference` appartient
+                               à l'INGRÉDIENT (SCHEMA.md §2) ; aucune des 60 matières ne porte ce
+                               champ, donc la trace ne s'affichait jamais — défaut silencieux.
+                               La condition d'affichage reprend celle de la fiche détail
+                               (PHASE 6.2.4) plutôt que le simple `ing.original_reference` :
+                               le champ est renseigné sur les 4145 ingrédients et vaut le nom
+                               affiché sur 4082 d'entre eux, si bien qu'un affichage
+                               inconditionnel produirait un doublon "(X)" redondant sur presque
+                               toutes les lignes. La trace n'a de sens que pour une équivalence —
+                               "exacte" = fusion, aucune trace. -->
+                          <span x-show="ing.matiere_id && getTypeLienIngredient(ing) === 'equivalence'" class="ingredient-original">
+                            <span x-text="`(${ing.original_reference || ing.matiere_nom})`"></span>
+                          </span>
+                        </div>
+                      </div>
+                      <!-- PHASE PARTS (Romain 23/08/2026) — colonne Unité SUPPRIMÉE (et avec elle
+                           le <select> g/parts + builderChangerUnite) : l'unité n'est plus un choix,
+                           une formule s'écrit toujours en parts. builderDemarrer() normalise ses
+                           copies de travail en 'parts' (valeur reprise à l'identique, g ≡ parts),
+                           si bien qu'un seul champ lié à poids_parts suffit ici — plus de double
+                           <input x-show> selon l'unité. Les 2 colonnes libérées vont à Poids (2→3)
+                           et au % (2→3), la grille reste à 14. -->
+                      <div class="col-span-3">
+                        <input type="number" step="0.001" min="0" x-model.number="ing.poids_parts" class="w-full t1">
+                      </div>
+                      <div class="col-span-3 t1 text-ivoire/80" x-text="builderPourcentageIngredient(ing).toFixed(1) + '%'"></div>
+                      <div class="col-span-3">
+                        <!-- PHASE 1.4 (suite) — option "non jugé" OBLIGATOIRE : `flag: null` est une
+                             valeur légitime du schéma (SCHEMA.md §2). Sans elle, un ingrédient non jugé
+                             n'a aucune option correspondante et le moindre passage dans le select le
+                             reconvertit silencieusement en "ok" — même piège que le <select> Famille
+                             documenté dans ouvrirEditionMatiere() (app.js).
+                             `value=""` + normalisation `@change` (et NON `:value="null"` : un <option>
+                             sans attribut value retombe sur son texte, ce qui écrivait littéralement
+                             "— (non jugé)" dans flag — testé, hors schéma). La chaîne vide est le seul
+                             véhicule fiable côté DOM ; elle est reconvertie en null immédiatement. -->
+                        <select x-model="ing.flag" @change="if (!ing.flag) ing.flag = null" class="c-input w-full">
+                          <option value="">— (non jugé)</option>
+                          <option value="ok">ok</option>
+                          <option value="trop_fort">trop_fort</option>
+                          <option value="trop_faible">trop_faible</option>
+                        </select>
+                      </div>
+                      <!-- Notes ingrédient (demande Romain 23/08/2026) — zone de rédaction libre
+                           par matière première, distincte des notes de formule (ci-dessous). -->
+                      <div class="col-span-2">
+                        <textarea x-model="ing.notes" rows="1" placeholder="Notes..."
+                                  class="c-input w-full t2 resize-y" style="min-height:2.25rem"></textarea>
+                      </div>
+                      <div class="col-span-1 text-right">
+                        <button type="button" @click="builderSupprimerIngredient(idx)" class="text-error hover:opacity-70 t1" title="Retirer">✕</button>
+                      </div>
+                    </div>
+                  </template>
+                  <div x-show="builder.ingredients.length === 0" class="text-ivoire/50 t1 p-4 text-center bg-[#1F1329] rounded">
+                    Aucun ingrédient ajouté
+                  </div>
+                </div>
+
+                <!-- Totaux + Scaling -->
+                <div class="flex items-center justify-between mb-6 p-4 bg-ivoire/5 rounded">
+                  <div class="flex gap-8 t1 items-center">
+                    <div>
+                      <span class="text-ivoire/60">Poids total : </span>
+                      <!-- PHASE PARTS — total unique en parts (était `.totalG` + ' g', qui
+                           n'additionnait que les grammes et affichait donc 0 sur une formule
+                           en parts). -->
+                      <span x-text="builderCalculerPoidsTotalEtPourcentages().total.toFixed(3) + ' parts'" class="font-semibold text-ivoire"></span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <span class="text-ivoire/60">Concentration cible :</span>
+                      <input type="number" step="0.1" min="0" x-model.number="builder.concentration_cible_pct" class="w-20 t1" placeholder="%">
+                      <span class="text-ivoire/60">%</span>
+                    </div>
+                  </div>
+                  <button type="button" @click="builder.showScalingModal = true" class="btn-action-standard">⚖ Scaling</button>
+                </div>
+
+                <!-- Répartition visuelle par famille -->
+                <div class="mb-6" x-show="builder.ingredients.length > 0">
+                  <h4 class="mb-3">Répartition par famille</h4>
+                  <div class="flex h-6 rounded overflow-hidden mb-3 border border-ivoire/10">
+                    <template x-for="rep in builderCalculerRepartitionFamilles()" :key="rep.famille">
+                      <div :style="`width: ${rep.pct}%; background-color: ${rep.couleur}`" :title="rep.famille + ': ' + rep.pct.toFixed(1) + '%'"></div>
+                    </template>
+                  </div>
+                  <div class="flex flex-wrap gap-4">
+                    <template x-for="rep in builderCalculerRepartitionFamilles()" :key="rep.famille">
+                      <div class="flex items-center gap-2 t1">
+                        <span class="w-3 h-3 rounded-full inline-block" :style="'background-color:' + rep.couleur"></span>
+                        <span class="text-ivoire/80">
+                          <span x-text="rep.famille"></span> — <span x-text="rep.pct.toFixed(1) + '%'"></span>
+                        </span>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+
+                <!-- Notes -->
+                <div class="mb-6">
+                  <label class="t1 uppercase text-ivoire/60 block mb-2">Notes</label>
+                  <textarea x-model="builder.notes" rows="3" class="c-input t1" placeholder="Annotations libres sur la formule..."></textarea>
+                </div>
+
+                <!-- Actions -->
+                <div class="flex gap-2">
+                  <button type="button"
+                          @click="builderSauvegarder()"
+                          :disabled="!builder.nom"
+                          class="btn-action-majeure disabled:opacity-50 disabled:cursor-not-allowed">
+                    <span class="track-label">Sauvegarder</span>
+                  </button>
+                  <button type="button" @click="builderAnnuler()" class="btn-action-standard">Annuler</button>
+                </div>
+              </div>
+
+              <!-- Sous-modal : outil de scaling — reste une vraie modale (outil ponctuel
+                   greffé sur l'écran d'édition, pas un écran à part entière). -->
+              <div x-show="builder.showScalingModal" x-transition @click.self="builder.showScalingModal = false" class="fixed inset-0 bg-black/60 backdrop-blur-md flex items-center justify-center z-[60]">
+                <template x-if="builder.showScalingModal">
+                  <div class="w-full max-w-md rounded-md p-6 border border-ivoire/10" style="background: var(--color-bg-primary)">
+                    <h4 class="mb-4">Outil de scaling</h4>
+                    <div class="space-y-3 mb-4">
+                      <label class="flex items-center gap-2 cursor-pointer t1">
+                        <input type="radio" value="ratio" x-model="builder.scalingType">
+                        <span>Multiplicateur (ratio) — ex: 2 pour ×2</span>
+                      </label>
+                      <label class="flex items-center gap-2 cursor-pointer t1">
+                        <input type="radio" value="poidsTotal" x-model="builder.scalingType">
+                        <span>Poids total cible (g) — ex: 50</span>
+                      </label>
+                      <label class="flex items-center gap-2 cursor-pointer t1">
+                        <input type="radio" value="concentration" x-model="builder.scalingType">
+                        <span>Concentration cible (%) — ex: 20</span>
+                      </label>
+                    </div>
+                    <input type="number" step="0.001" x-model.number="builder.scalingValue" placeholder="Valeur" class="w-full mb-4">
+                    <!-- PHASE PARTS (Romain 23/08/2026) — bandeau ambre "N ingrédient(s) en
+                         parts, non affecté(s) par la mise à l'échelle" SUPPRIMÉ : le scaling
+                         porte désormais sur tous les ingrédients, l'exclusion qu'il signalait
+                         n'existe plus. -->
+                    <div class="flex gap-2">
+                      <button type="button" @click="builderAppliquerScaling()" class="btn-action-majeure"><span class="track-label">Appliquer</span></button>
+                      <button type="button" @click="builder.showScalingModal = false" class="btn-action-standard">Annuler</button>
+                    </div>
+                  </div>
+                </template>
               </div>
             </div>
           </template>
@@ -3741,241 +4041,10 @@
 
   </div>
 
-  <!-- Modal Builder : création / édition de formule — PHASE 6.1.12 : déplacé hors de
-       la <section> Formules/Accords (désormais aussi hors de la fiche détail, plein
-       écran) : overlay fixed inset-0 accessible aussi bien depuis la liste ("+ Nouvelle
-       formule"/"+ Nouvel accord") que depuis la fiche détail ("Éditer la composition"),
-       même principe que le Review Panel Alias juste en dessous — un <section
-       x-show="currentScreen === '...'"> masqué (display:none) aurait masqué tout
-       Builder resté nesté dedans, y compris quand currentScreen bascule vers
-       'formule_detail'. -->
-  <div x-show="formules.showBuilder" x-transition @click.self="builderAnnuler()" class="fixed inset-0 bg-black/50 backdrop-blur-md flex items-center justify-center z-50 py-8 px-marge-ecran">
-    <template x-if="formules.showBuilder">
-      <div class="bg-[#1F1329] w-full max-w-5xl rounded-md p-8 max-h-[95vh] overflow-y-auto border border-ivoire/10">
-        <h3 x-text="builder.editingId ? 'Modifier la formule' : (builder.parentId ? 'Nouvelle version' : 'Nouvelle formule')" class="mb-6"></h3>
-
-        <!-- Champs formule (PHASE 6.1.17 — champ Catégorie retiré, déprécié : voir
-             RAPPORT_AUDIT_6_1_D_categorie.md) -->
-        <div class="grid grid-cols-2 gap-4 mb-6">
-          <div>
-            <label class="t1 uppercase text-ivoire/60 block mb-2">Nom *</label>
-            <input type="text" x-model="builder.nom" placeholder="Ex: Accord bois-ambré n°3" class="c-input t1">
-          </div>
-          <div>
-            <label class="t1 uppercase text-ivoire/60 block mb-2">Statut</label>
-            <select x-model="builder.statut" class="c-input t1">
-              <option value="brouillon">Brouillon</option>
-              <option value="validée">Validée</option>
-              <option value="archivée">Archivée</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Autocomplete ajout ingrédient -->
-        <div class="mb-4 relative">
-          <label class="t1 uppercase text-ivoire/60 block mb-2">Ajouter un ingrédient</label>
-          <input type="text" x-model="builder.ingredientSearchText" placeholder="Rechercher une matière première..." class="c-input t1">
-          <div x-show="builder.ingredientSearchText.trim().length > 0"
-               class="absolute z-10 w-full mt-1 border border-ivoire/10 rounded-md shadow-lg max-h-56 overflow-y-auto" style="background: var(--color-bg-primary)">
-            <template x-for="m in builderIngredientsAutocomplete()" :key="m.id">
-              <div @click="builderAjouterIngredient(m.id)" class="flex items-center justify-between gap-2 p-3 hover:bg-ivoire/10 cursor-pointer t1">
-                <span x-text="m.nom" class="text-ivoire"></span>
-                <!-- PHASE 7.5 (R4) : le badge lisait un champ famille alors vide — texte
-                     systématiquement absent. Passe par getFamilleMatiere() (→ famille_olfactive,
-                     sinon 'Inconnue'), et la couleur par getCouleurFamille() sur ce MÊME
-                     résultat, comme partout ailleurs. -->
-                <span :style="'background-color:' + getCouleurFamille(getFamilleMatiere(m))" class="badge-famille t2">
-                  <span x-text="getFamilleMatiere(m)"></span>
-                </span>
-              </div>
-            </template>
-            <div x-show="builderIngredientsAutocomplete().length === 0" class="p-3 text-ivoire/50 t1">
-              Aucun résultat
-            </div>
-          </div>
-        </div>
-
-        <!-- Liste des ingrédients -->
-        <!-- PHASE PARTS (Romain 23/08/2026) — colonne "Unité" retirée (l'unité n'est plus
-             un choix : une formule s'écrit toujours en parts). Ses 2 colonnes sont
-             redistribuées à Poids (2→3) et % (2→3) ; le total reste 16, aucun autre
-             col-span ne bouge. L'en-tête "Poids" reste non suffixé : les parts sont
-             l'unité implicite de saisie, les grammes n'apparaissent qu'en sortie de
-             scaling (fiche détail). -->
-        <div class="mb-2 grid grid-cols-16 gap-2 px-2 t2 uppercase text-ivoire/60">
-          <div class="col-span-4">Matière</div>
-          <div class="col-span-3">Poids</div>
-          <div class="col-span-3">%</div>
-          <div class="col-span-3">Flag</div>
-          <div class="col-span-2">Notes</div>
-          <div class="col-span-1"></div>
-        </div>
-        <div class="mb-4 space-y-2">
-          <template x-for="(ing, idx) in builder.ingredients" :key="idx">
-            <div class="grid grid-cols-16 gap-2 items-start p-2 bg-[#1F1329] rounded">
-              <div class="col-span-4 flex items-center gap-2 t1">
-                <span class="w-3 h-3 rounded-full inline-block shrink-0"
-                      :style="'background-color:' + getCouleurFamille(getFamilleMatiere(getMatiereById(ing.matiere_id)))"></span>
-                <div>
-                  <!-- PHASE 2.2 (complément, décision Romain) — repli sur ing.matiere_nom :
-                       666 des 705 ingrédients en parts ne sont pas résolus (matiere_id null)
-                       et s'affichaient tous "N/A", rendant leur poids éditable mais leur
-                       identité invisible. Le nom externe est pourtant présent en donnée.
-                       Même motif que la fiche détail, qui affichait déjà correctement
-                       ing.matiere_nom pour un ingrédient non résolu. Italique quand non
-                       résolu, pour rester distinct d'une matière réellement liée. -->
-                  <span x-text="getMatiereById(ing.matiere_id)?.nom || ing.matiere_nom || 'N/A'"
-                        class="text-ivoire/90" :class="{ 'italic text-ivoire/70': !ing.matiere_id }"></span>
-                  <!-- D-3 — lisait `getMatiereById(ing.matiere_id)?.original_reference`,
-                       c'est-à-dire le champ sur la MATIÈRE. `original_reference` appartient
-                       à l'INGRÉDIENT (SCHEMA.md §2) ; aucune des 60 matières ne porte ce
-                       champ, donc la trace ne s'affichait jamais — défaut silencieux.
-                       La condition d'affichage reprend celle de la fiche détail
-                       (PHASE 6.2.4) plutôt que le simple `ing.original_reference` :
-                       le champ est renseigné sur les 4145 ingrédients et vaut le nom
-                       affiché sur 4082 d'entre eux, si bien qu'un affichage
-                       inconditionnel produirait un doublon "(X)" redondant sur presque
-                       toutes les lignes. La trace n'a de sens que pour une équivalence —
-                       "exacte" = fusion, aucune trace. -->
-                  <span x-show="ing.matiere_id && getTypeLienIngredient(ing) === 'equivalence'" class="ingredient-original">
-                    <span x-text="`(${ing.original_reference || ing.matiere_nom})`"></span>
-                  </span>
-                </div>
-              </div>
-              <!-- PHASE PARTS (Romain 23/08/2026) — colonne Unité SUPPRIMÉE (et avec elle
-                   le <select> g/parts + builderChangerUnite) : l'unité n'est plus un choix,
-                   une formule s'écrit toujours en parts. builderDemarrer() normalise ses
-                   copies de travail en 'parts' (valeur reprise à l'identique, g ≡ parts),
-                   si bien qu'un seul champ lié à poids_parts suffit ici — plus de double
-                   <input x-show> selon l'unité. Les 2 colonnes libérées vont à Poids (2→3)
-                   et au % (2→3), la grille reste à 14. -->
-              <div class="col-span-3">
-                <input type="number" step="0.001" min="0" x-model.number="ing.poids_parts" class="w-full t1">
-              </div>
-              <div class="col-span-3 t1 text-ivoire/80" x-text="builderPourcentageIngredient(ing).toFixed(1) + '%'"></div>
-              <div class="col-span-3">
-                <!-- PHASE 1.4 (suite) — option "non jugé" OBLIGATOIRE : `flag: null` est une
-                     valeur légitime du schéma (SCHEMA.md §2). Sans elle, un ingrédient non jugé
-                     n'a aucune option correspondante et le moindre passage dans le select le
-                     reconvertit silencieusement en "ok" — même piège que le <select> Famille
-                     documenté dans ouvrirEditionMatiere() (app.js).
-                     `value=""` + normalisation `@change` (et NON `:value="null"` : un <option>
-                     sans attribut value retombe sur son texte, ce qui écrivait littéralement
-                     "— (non jugé)" dans flag — testé, hors schéma). La chaîne vide est le seul
-                     véhicule fiable côté DOM ; elle est reconvertie en null immédiatement. -->
-                <select x-model="ing.flag" @change="if (!ing.flag) ing.flag = null" class="c-input w-full">
-                  <option value="">— (non jugé)</option>
-                  <option value="ok">ok</option>
-                  <option value="trop_fort">trop_fort</option>
-                  <option value="trop_faible">trop_faible</option>
-                </select>
-              </div>
-              <!-- Notes ingrédient (demande Romain 23/08/2026) — zone de rédaction libre
-                   par matière première, distincte des notes de formule (ci-dessous). -->
-              <div class="col-span-2">
-                <textarea x-model="ing.notes" rows="1" placeholder="Notes..."
-                          class="c-input w-full t2 resize-y" style="min-height:2.25rem"></textarea>
-              </div>
-              <div class="col-span-1 text-right">
-                <button type="button" @click="builderSupprimerIngredient(idx)" class="text-error hover:opacity-70 t1" title="Retirer">✕</button>
-              </div>
-            </div>
-          </template>
-          <div x-show="builder.ingredients.length === 0" class="text-ivoire/50 t1 p-4 text-center bg-[#1F1329] rounded">
-            Aucun ingrédient ajouté
-          </div>
-        </div>
-
-        <!-- Totaux + Scaling -->
-        <div class="flex items-center justify-between mb-6 p-4 bg-ivoire/5 rounded">
-          <div class="flex gap-8 t1 items-center">
-            <div>
-              <span class="text-ivoire/60">Poids total : </span>
-              <!-- PHASE PARTS — total unique en parts (était `.totalG` + ' g', qui
-                   n'additionnait que les grammes et affichait donc 0 sur une formule
-                   en parts). -->
-              <span x-text="builderCalculerPoidsTotalEtPourcentages().total.toFixed(3) + ' parts'" class="font-semibold text-ivoire"></span>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="text-ivoire/60">Concentration cible :</span>
-              <input type="number" step="0.1" min="0" x-model.number="builder.concentration_cible_pct" class="w-20 t1" placeholder="%">
-              <span class="text-ivoire/60">%</span>
-            </div>
-          </div>
-          <button type="button" @click="builder.showScalingModal = true" class="btn-action-standard">⚖ Scaling</button>
-        </div>
-
-        <!-- Répartition visuelle par famille -->
-        <div class="mb-6" x-show="builder.ingredients.length > 0">
-          <h4 class="mb-3">Répartition par famille</h4>
-          <div class="flex h-6 rounded overflow-hidden mb-3 border border-ivoire/10">
-            <template x-for="rep in builderCalculerRepartitionFamilles()" :key="rep.famille">
-              <div :style="`width: ${rep.pct}%; background-color: ${rep.couleur}`" :title="rep.famille + ': ' + rep.pct.toFixed(1) + '%'"></div>
-            </template>
-          </div>
-          <div class="flex flex-wrap gap-4">
-            <template x-for="rep in builderCalculerRepartitionFamilles()" :key="rep.famille">
-              <div class="flex items-center gap-2 t1">
-                <span class="w-3 h-3 rounded-full inline-block" :style="'background-color:' + rep.couleur"></span>
-                <span class="text-ivoire/80">
-                  <span x-text="rep.famille"></span> — <span x-text="rep.pct.toFixed(1) + '%'"></span>
-                </span>
-              </div>
-            </template>
-          </div>
-        </div>
-
-        <!-- Notes -->
-        <div class="mb-6">
-          <label class="t1 uppercase text-ivoire/60 block mb-2">Notes</label>
-          <textarea x-model="builder.notes" rows="3" class="c-input t1" placeholder="Annotations libres sur la formule..."></textarea>
-        </div>
-
-        <!-- Actions -->
-        <div class="flex gap-2">
-          <button type="button"
-                  @click="builderSauvegarder()"
-                  :disabled="!builder.nom"
-                  class="btn-action-majeure disabled:opacity-50 disabled:cursor-not-allowed">
-            <span class="track-label">Sauvegarder</span>
-          </button>
-          <button type="button" @click="builderAnnuler()" class="btn-action-standard">Annuler</button>
-        </div>
-
-        <!-- Sous-modal : outil de scaling -->
-        <div x-show="builder.showScalingModal" x-transition @click.self="builder.showScalingModal = false" class="fixed inset-0 bg-black/60 backdrop-blur-md flex items-center justify-center z-[60]">
-          <template x-if="builder.showScalingModal">
-            <div class="w-full max-w-md rounded-md p-6 border border-ivoire/10" style="background: var(--color-bg-primary)">
-              <h4 class="mb-4">Outil de scaling</h4>
-              <div class="space-y-3 mb-4">
-                <label class="flex items-center gap-2 cursor-pointer t1">
-                  <input type="radio" value="ratio" x-model="builder.scalingType">
-                  <span>Multiplicateur (ratio) — ex: 2 pour ×2</span>
-                </label>
-                <label class="flex items-center gap-2 cursor-pointer t1">
-                  <input type="radio" value="poidsTotal" x-model="builder.scalingType">
-                  <span>Poids total cible (g) — ex: 50</span>
-                </label>
-                <label class="flex items-center gap-2 cursor-pointer t1">
-                  <input type="radio" value="concentration" x-model="builder.scalingType">
-                  <span>Concentration cible (%) — ex: 20</span>
-                </label>
-              </div>
-              <input type="number" step="0.001" x-model.number="builder.scalingValue" placeholder="Valeur" class="w-full mb-4">
-              <!-- PHASE PARTS (Romain 23/08/2026) — bandeau ambre "N ingrédient(s) en
-                   parts, non affecté(s) par la mise à l'échelle" SUPPRIMÉ : le scaling
-                   porte désormais sur tous les ingrédients, l'exclusion qu'il signalait
-                   n'existe plus. -->
-              <div class="flex gap-2">
-                <button type="button" @click="builderAppliquerScaling()" class="btn-action-majeure"><span class="track-label">Appliquer</span></button>
-                <button type="button" @click="builder.showScalingModal = false" class="btn-action-standard">Annuler</button>
-              </div>
-            </div>
-          </template>
-        </div>
-      </div>
-    </template>
-  </div>
+  <!-- L'écran d'édition formules/accords (currentScreen === 'formule_edit') vit
+       désormais dans <main>, juste après la fiche détail (PHASE ÉDITION PAGE
+       PLEINE, audit 23/08/2026) — voir plus haut. Remplace l'ancienne modale
+       Builder (fixed inset-0) qui vivait ici. -->
 
   <!-- PHASE 3.5 — Review Panel Alias (accessible depuis n'importe quel écran via
        la sidebar, donc placé hors des <section x-show="currentScreen === ...">). -->
@@ -4313,6 +4382,24 @@
     style="display: none; border:1px solid rgba(76,175,80,0.4)"
   >
     <span class="font-body t1" style="color:#4CAF50" x-text="'✓ ' + personnelToast.message"></span>
+  </div>
+
+  <!-- Toast "il existe déjà une petite-fille" (haut-droit, audit 23/08/2026) —
+       distinct du toast fork ci-dessus (pas une confirmation de création mais
+       une info de redirection), déclenché par builderDemarrer() via
+       afficherToastExisteDeja(). -->
+  <div
+    x-show="existeDejaToast.visible"
+    x-transition:enter="transition ease-out duration-300"
+    x-transition:enter-start="opacity-0"
+    x-transition:enter-end="opacity-100"
+    x-transition:leave="transition ease-in duration-500"
+    x-transition:leave-start="opacity-100"
+    x-transition:leave-end="opacity-0"
+    class="fixed top-6 right-6 z-50 rounded-md bg-[#1F1329] px-4 py-2 shadow-lg backdrop-blur-md"
+    style="display: none; border:1px solid rgba(212,175,55,0.4)"
+  >
+    <span class="font-body t1 text-ivoire" x-text="'ℹ ' + existeDejaToast.message"></span>
   </div>
 
   <!-- Toast conversion École -> Studio (bas-droit, fade auto, PHASE 4) -->

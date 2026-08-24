@@ -375,8 +375,10 @@ function orgueApp() {
       searchTextDebounced: '',
       sortBy: 'nom',
       sortDesc: false,
-      showBuilder: false,
       detailId: null,
+      // Popup "choisir la version à versionner" (audit 23/08/2026, format École
+      // c-modal-overlay) — ouverte par ouvrirPopupNouvelleVersion(), app.js.
+      popupNouvelleVersion: { open: false, racineId: null, baseId: null },
       // PHASE 6.1.13 — conversion directe sur la fiche détail (pas de mode édition
       // préalable) : calcul réactif pur tant que scalingValue est renseigné, AUCUNE
       // mutation possible (cf. getPoidsGrammesFiche). Remis à zéro à chaque
@@ -575,6 +577,14 @@ function orgueApp() {
       visible: false,
       message: '',
     },
+    // Toast "il existe déjà une petite-fille" (audit 23/08/2026, haut-droit —
+    // distinct du personnelToast bas-droit : ce n'est pas une confirmation de
+    // création mais une info de redirection, déclenchée par builderDemarrer()
+    // quand un externe déjà forké est ré-édité).
+    existeDejaToast: {
+      visible: false,
+      message: '',
+    },
     recovery: {
       showBanner: false,
       autosaveTimestamp: null,
@@ -586,6 +596,7 @@ function orgueApp() {
     _toastTimer: null,
     _importToastTimer: null,
     _personnelToastTimer: null,
+    _existeDejaToastTimer: null,
     _suppressAutosaveOnce: false,
     // PHASE 1.4 — garde-fou distinct du flag ci-dessus (usage unique, fragile en cas
     // d'appels concurrents) : tant que le chargement initial n'est pas terminé, TOUTE
@@ -1930,6 +1941,17 @@ function orgueApp() {
       const { objet: source, collection } = this._localiserFormule(id);
       if (!source || !collection) return null;
 
+      // BUGFIX (audit 23/08/2026) — un même externe forké plusieurs fois (clics
+      // répétés sur "Éditer la composition") empilait une nouvelle petite-fille
+      // à chaque appel dans duplique_vers_ids, d'où l'affichage multiple de
+      // "Voir la petite-fille" en fiche détail. Un externe n'a droit qu'à UNE
+      // seule petite-fille : si l'une des copies déjà référencées existe
+      // toujours, on la réutilise au lieu d'en créer une nouvelle.
+      const filleExistante = (source.duplique_vers_ids || [])
+        .map(fid => this.getFormuleById(fid))
+        .find(f => f);
+      if (filleExistante) return filleExistante;
+
       const copie = {
         ...source,
         id: genererUUID(),
@@ -1938,6 +1960,13 @@ function orgueApp() {
         est_version_active: true,
         origin: 'personnelle',
         duplique_de_id: source.id,
+        // BUGFIX (audit 23/08/2026) — le spread `...source` ci-dessus recopiait
+        // aussi `duplique_vers_ids` si la source en avait un (ex. tous ses ids
+        // référencés invalides/supprimés, cas où filleExistante ci-dessus ne
+        // trouve rien) : la copie personnelle héritait alors à tort du champ
+        // "petite-fille" de l'externe, qui ne la concerne pas (une petite-fille
+        // n'a pas elle-même de petite-fille via ce mécanisme). Reset explicite.
+        duplique_vers_ids: undefined,
         ingredients: (source.ingredients || []).map(ing => ({ ...ing })),
         cree_le: dateISOMaintenant(),
         modifie_le: dateISOMaintenant(),
@@ -2124,7 +2153,7 @@ function orgueApp() {
         // 2 pipelines l'avait encore reçue (les 2 sont retirés depuis PHASE 8.1).
         // `_builderReset()` laisse `version_label: ''`, que `builderSauvegarder()`
         // convertit déjà en `null`.
-        this.formules.showBuilder = true;
+        this.currentScreen = 'formule_edit';
         return;
       }
 
@@ -2137,9 +2166,25 @@ function orgueApp() {
       // copie qui s'ouvre dans le builder ci-dessous (`f` réassigné). detailId
       // suit le fork : à la fermeture du builder, la fiche affichée en arrière-
       // plan est la copie personnelle, pas l'externe périmé pour cette édition.
+      //
+      // BUGFIX (audit 23/08/2026) — si une petite-fille existe déjà (2e clic et
+      // suivants sur le même externe), on n'ouvre plus le builder dessus : on
+      // se contente de rediriger vers sa fiche détail, avec un toast dédié.
+      // C'est depuis cette fiche (bouton "Nouvelle version") que l'utilisateur
+      // la versionne s'il veut retravailler la composition.
       if (f.origin === 'bibliotheque') {
+        const filleExistanteAvant = (f.duplique_vers_ids || [])
+          .map(fid => this.getFormuleById(fid))
+          .find(existante => existante);
         const fork = this.forkFormuleExterneEnPersonnel(f.id);
         if (!fork) return;
+
+        if (filleExistanteAvant) {
+          this.ouvrirDetailFormule(fork.id);
+          this.afficherToastExisteDeja('Il existe déjà une petite-fille. Vous pouvez la versionner ici.');
+          return;
+        }
+
         f = fork;
         this.formules.detailId = fork.id;
         this.afficherToastPersonnel(`Enregistré comme personnel — ${fork.nom}`);
@@ -2155,20 +2200,24 @@ function orgueApp() {
       this.builder.version_label = f.version_label || '';
       this.builder.concentration_cible_pct = f.concentration_cible_pct ?? null;
       this.builder.ingredients = (f.ingredients || []).map(i => this._ingredientEnParts(i));
-      // PHASE 6.1.12 — le builder est un overlay plein écran (fixed inset-0) qui
-      // recouvre déjà tout, y compris la fiche détail désormais en page entière :
-      // plus besoin de masquer une "modale détail" sous-jacente (elle n'existe
-      // plus telle quelle).
-      this.formules.showBuilder = true;
+      // PHASE ÉDITION PAGE PLEINE (audit 23/08/2026) — le Builder n'est plus une
+      // modale superposée (cf. ancien commentaire ici) : c'est un écran à part
+      // entière (currentScreen === 'formule_edit'), même mécanique que la fiche
+      // matière (ouvrirEditionMatiere()) — jamais de pop-up pour éditer.
+      this.currentScreen = 'formule_edit';
     },
 
     // Non listé explicitement dans le plan (section 7 n'énumère que 3 méthodes),
     // mais nécessaire au workflow de versioning porté par le schéma (parent_id +
     // version_label, SCHEMA.md section 2). Démarre une nouvelle version d'un
-    // accord/formule existant, en repartant de sa version active (ou de la mère).
-    builderDemarrerNouvelleVersion(parentId) {
+    // accord/formule existant, à partir de `baseId` (mère ou version choisie
+    // dans la popup ouvrirPopupNouvelleVersion(), PHASE audit 23/08/2026) — repli
+    // sur la version active puis sur la mère si `baseId` est absent (appel direct,
+    // rétro-compatible avec l'ancien comportement automatique).
+    builderDemarrerNouvelleVersion(parentId, baseId) {
       let parent = this.getFormuleById(parentId);
       if (!parent) return;
+      const parentIdAvantFork = parentId;
 
       // PHASE (Romain 23/08/2026) — même règle que builderDemarrer() : une lignée
       // EXTERNE ne reçoit jamais de version directement (la filiation ne
@@ -2182,10 +2231,16 @@ function orgueApp() {
         parentId = fork.id;
         this.formules.detailId = fork.id;
         this.afficherToastPersonnel(`Enregistré comme personnel — ${fork.nom}`);
+        // La base choisie dans la popup référençait potentiellement l'externe
+        // d'origine (avant fork) : la faire suivre vers sa copie personnelle.
+        if (baseId === parentIdAvantFork) baseId = fork.id;
       }
 
       const versions = this.getVersions(parentId);
-      const base = versions.find(v => v.est_version_active) || parent;
+      const base = (baseId === parentId ? parent : versions.find(v => v.id === baseId))
+        || versions.find(v => v.est_version_active)
+        || parent;
+      const baseLabel = base.id === parent.id ? null : base.version_label;
 
       this._builderReset();
       this.builder.parentId = parentId;
@@ -2199,32 +2254,98 @@ function orgueApp() {
       this.builder.statut = 'brouillon';
       this.builder.concentration_cible_pct = base.concentration_cible_pct ?? null;
       this.builder.ingredients = (base.ingredients || []).map(i => this._ingredientEnParts(i));
-      this.builder.version_label = this._prochainLabelVersion(versions);
+      this.builder.version_label = this._prochainLabelDepuis(baseLabel, versions);
 
-      this.formules.showBuilder = true;
+      this.currentScreen = 'formule_edit';
     },
 
-    // PHASE 4.3 (C.3) — dérive le prochain label du MAXIMUM existant, plus du
-    // cardinal (`'A' + (versions.length + 2)`), qui avait deux défauts : il sautait
-    // directement à "A2" pour la toute première version, et il produisait des
-    // collisions dès qu'une version intermédiaire était supprimée (3 versions
-    // 1/2/3, on supprime la 2 → cardinal 2 → propose "3", déjà pris).
-    // Le numéro est extrait du début du label, ce qui couvre les deux formes
-    // réellement présentes en base ("1"/"2"/"3" et "1.A"→"1.D") comme celles
-    // documentées SCHEMA.md §2 ("1", "1A", "1A.3"). Un label non numérique ne
-    // participe pas au maximum plutôt que de le casser. Format produit : numérique
-    // nu, cohérent avec 100 % des labels réels (l'ancien préfixe "A" n'apparaît
-    // dans aucune donnée).
-    _prochainLabelVersion(versions) {
-      const max = (versions || []).reduce((acc, v) => {
-        const n = parseInt(String(v.version_label ?? '').trim(), 10);
-        return Number.isFinite(n) && n > acc ? n : acc;
-      }, 0);
-      return String(max + 1);
+    // PHASE VERSIONNEMENT (audit 23/08/2026, mécanique actée par Romain) — le
+    // label encode lui-même l'arbre de filiation, aucun champ supplémentaire
+    // n'est nécessaire pour savoir "de quelle version vient quelle version" :
+    // · Verser la MÈRE (baseLabel null) → prochain entier racine libre : 1, 2, 3…
+    // · Verser un label qui finit par un CHIFFRE → lettre suivante ACCOLÉE
+    //   (pas de séparateur) : "1" → 1A, puis 1B, 1C…
+    // · Verser un label qui finit par une LETTRE → chiffre suivant avec un POINT :
+    //   "1B" → 1B.1, puis 1B.2…
+    // Exemple filé (donné par Romain) : verser 3× la version "1" → 1A/1B/1C ;
+    // verser ensuite "1B" une fois et "2" une fois → 1B.1 et 2A. Les lettres
+    // dépassant Z passent en notation bijective base-26 (AA, AB…), jamais
+    // observé en pratique mais évite une collision silencieuse le jour où une
+    // 27ᵉ branche est créée depuis la même base.
+    _indexVersLettres(n) {
+      let s = '', i = n + 1;
+      while (i > 0) {
+        i -= 1;
+        s = String.fromCharCode(65 + (i % 26)) + s;
+        i = Math.floor(i / 26);
+      }
+      return s;
+    },
+    _lettresVersIndex(s) {
+      let n = 0;
+      for (const ch of s) n = n * 26 + (ch.charCodeAt(0) - 64);
+      return n - 1;
+    },
+    _prochainLabelDepuis(baseLabel, versions) {
+      const labels = (versions || []).map(v => v.version_label).filter(Boolean);
+      const echapper = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+      if (!baseLabel) {
+        const max = labels.reduce((acc, l) => {
+          const m = /^(\d+)$/.exec(l);
+          return m && +m[1] > acc ? +m[1] : acc;
+        }, 0);
+        return String(max + 1);
+      }
+
+      if (/[A-Z]$/.test(baseLabel)) {
+        const re = new RegExp('^' + echapper(baseLabel) + '\\.(\\d+)$');
+        const max = labels.reduce((acc, l) => {
+          const m = re.exec(l);
+          return m && +m[1] > acc ? +m[1] : acc;
+        }, 0);
+        return baseLabel + '.' + (max + 1);
+      }
+
+      const re = new RegExp('^' + echapper(baseLabel) + '([A-Z]+)$');
+      let maxIdx = -1;
+      labels.forEach(l => {
+        const m = re.exec(l);
+        if (m) {
+          const idx = this._lettresVersIndex(m[1]);
+          if (idx > maxIdx) maxIdx = idx;
+        }
+      });
+      return baseLabel + this._indexVersLettres(maxIdx + 1);
+    },
+
+    // Ouvre la popup de sélection de version de base (format École, PHASE
+    // audit 23/08/2026) : liste la mère + toutes les versions de la famille,
+    // pré-sélectionne la version active (repli sur la mère si aucune ne l'est).
+    ouvrirPopupNouvelleVersion(racineId) {
+      const racine = this.getFormuleById(racineId);
+      if (!racine) return;
+      const versions = this.getVersions(racineId);
+      const active = versions.find(v => v.est_version_active);
+      this.formules.popupNouvelleVersion = {
+        open: true,
+        racineId,
+        baseId: active ? active.id : racineId,
+      };
+    },
+
+    fermerPopupNouvelleVersion() {
+      this.formules.popupNouvelleVersion.open = false;
+    },
+
+    confirmerNouvelleVersion() {
+      const { racineId, baseId } = this.formules.popupNouvelleVersion;
+      this.formules.popupNouvelleVersion.open = false;
+      this.builderDemarrerNouvelleVersion(racineId, baseId);
     },
 
     builderAnnuler() {
-      this.formules.showBuilder = false;
+      this.currentScreen = (this.builder.editingId || this.builder.parentId) ? 'formule_detail' : 'formules';
       this._builderReset();
     },
 
@@ -2303,6 +2424,7 @@ function orgueApp() {
       };
 
       const collectionCible = this.builder.type === 'accord' ? this.data.accords : this.data.formules;
+      let savedId = this.builder.editingId;
 
       if (this.builder.editingId) {
         const { objet, collection } = this._localiserFormule(this.builder.editingId);
@@ -2325,11 +2447,18 @@ function orgueApp() {
         // désormais par ajouterFormula() (point d'entrée unique). `collectionCible`
         // reste utilisé au-dessus par la branche ÉDITION seule, qui déplace un objet
         // EXISTANT entre collections — ce n'est pas une création.
-        this.ajouterFormula(payload);
+        const inseree = this.ajouterFormula(payload);
+        savedId = inseree.id;
       }
 
       this.hasUnsavedChanges = true;
-      this.formules.showBuilder = false;
+      // PHASE ÉDITION PAGE PLEINE (audit 23/08/2026) — plus de modale à refermer :
+      // on navigue vers la fiche détail du résultat (création, édition ou
+      // nouvelle version confondues), même geste que fermerConversionEcole()
+      // qui atterrit sur la fiche Studio créée.
+      this.formules.detailId = savedId;
+      this.currentScreen = 'formule_detail';
+      this._builderReset();
       return { ok: true };
     },
 
@@ -3848,6 +3977,16 @@ function orgueApp() {
       this.personnelToast.visible = true;
       clearTimeout(this._personnelToastTimer);
       this._personnelToastTimer = setTimeout(() => { this.personnelToast.visible = false; }, 2500);
+    },
+
+    // Toast '⚠ Il existe déjà une petite-fille…' (audit 23/08/2026) — même
+    // mécanique que afficherToastPersonnel, déclenché par builderDemarrer()
+    // quand un externe déjà forké est ré-édité (redirection sans nouveau fork).
+    afficherToastExisteDeja(message) {
+      this.existeDejaToast.message = message;
+      this.existeDejaToast.visible = true;
+      clearTimeout(this._existeDejaToastTimer);
+      this._existeDejaToastTimer = setTimeout(() => { this.existeDejaToast.visible = false; }, 2500);
     },
 
     importerMatieresPremières(jsonData) {
