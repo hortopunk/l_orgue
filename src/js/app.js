@@ -2974,11 +2974,20 @@ function orgueApp() {
     },
 
     // Passe complète du moteur de scoring sur les 1464 noms.
-    // DÉCOUPÉE EN LOTS DE 25 avec rendu de la main entre chaque (setTimeout 0) :
+    // DÉCOUPÉE EN LOTS avec rendu de la main entre chaque (setTimeout 0) :
     // mesurée à 36,5 s en une traite (navigateur), elle gèlerait l'interface
     // sans le moindre signe de vie. Le compteur de progression est la
     // contrepartie honnête d'un calcul aussi long.
     // Aucune écriture de données : le résultat ne sert qu'à filtrer l'affichage.
+    //
+    // PERF D4 (24/08/2026) — le lot était de 25 ENTRÉES, taille fixe. Le découpage
+    // évitait bien le gel total, mais pas les à-coups : une entrée coûtant ~9,8 ms
+    // (1349 noms × 68 matières actives), un lot de 25 durait 223 ms en médiane et
+    // jusqu'à 392 ms — mesuré, 54 lots, thread principal bloqué ~96 % du temps sur
+    // les 12,5 s de l'analyse. Le lot est désormais borné par le TEMPS et non par
+    // un nombre d'entrées : on traite tant qu'il reste du budget, puis on rend la
+    // main. La durée d'un à-coup cesse ainsi de dépendre du coût unitaire d'une
+    // entrée — qui varie avec la taille du catalogue et la machine.
     lancerAnalyseCandidats() {
       if (this.nonReferencees.analyseEnCours) return;
       const entrees = this.getMatieresNonReferenceesAgregees();
@@ -2999,13 +3008,25 @@ function orgueApp() {
           this.nonReferencees.analyseProgression = 0;
           return;
         }
-        const fin = Math.min(i + 25, entrees.length);
-        for (; i < fin; i++) {
+        // Budget de 25 ms : une entrée en cours n'est jamais interrompue, donc un
+        // lot peut dépasser le budget du coût de la dernière entrée (~9,8 ms
+        // mesurés) — soit ~35 ms au pire, sous le seuil des 50 ms à partir duquel
+        // le navigateur qualifie une tâche de « longue » et où l'à-coup devient
+        // perceptible. Au moins une entrée est toujours traitée par lot, même si
+        // le budget est déjà dépassé au premier tour : sinon une entrée plus
+        // coûteuse que le budget bloquerait l'analyse indéfiniment.
+        const echeance = performance.now() + 25;
+        while (i < entrees.length) {
           const meilleurs = this._trouverMeilleursCandidatsExterne(entrees[i].nom, actives, 1)
             .filter(c => c.score > 0.15);
           resultat.set(entrees[i].nom, meilleurs.length
             ? { nom: meilleurs[0].matiere.nom, score: meilleurs[0].score }
             : null);
+          i++;
+          // Test APRÈS traitement (et non en tête de boucle) : garantit au moins
+          // une entrée traitée par lot même budget déjà dépassé, donc aucun risque
+          // de lot vide qui relancerait indéfiniment sans jamais avancer.
+          if (performance.now() >= echeance) break;
         }
         this.nonReferencees.analyseProgression = entrees.length
           ? Math.round((100 * i) / entrees.length)
