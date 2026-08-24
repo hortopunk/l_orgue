@@ -1862,6 +1862,19 @@ function orgueApp() {
       return f && f.parent_id ? f.parent_id : id;
     },
 
+    // PHASE 24/08/2026 (demande Romain) — résout un id quelconque de la lignée
+    // (mère ou version) vers la VERSION ACTIVE de cette même lignée. Utilisé aux
+    // points d'entrée "ouverture depuis l'extérieur" d'une fiche (carte de liste,
+    // lien "Voir la grand-mère") pour que l'ouverture affiche toujours en première
+    // intention la version active — PAS dans l'Arborescence (index.html), où le
+    // clic sur un nœud précis doit afficher CE nœud, pas être redirigé.
+    // Repli sur l'id d'origine si la lignée n'a, par anomalie de données, aucune
+    // version active (cf. piège documenté sur getVersionActive()).
+    resoudreVersionActive(id) {
+      const active = this.getVersionActive(this.getRacineFormule(id));
+      return active ? active.id : id;
+    },
+
     getFormulesByOrigin(origin) {
       return this.data.formules.filter(f => f.origin === origin);
     },

@@ -2572,7 +2572,7 @@
             <template x-for="_v in [formules.searchTextDebounced + '|' + JSON.stringify(formules.filtreOrigin) + '|' + JSON.stringify(formules.filtreStatut) + '|' + JSON.stringify(formules.filtreFamille) + '|' + formules.filtreOrigineEcole + '|' + formules.sortBy + '|' + formules.sortDesc + '|' + formules.activeTab]" :key="_v">
             <div class="grid grid-cols-3 gap-6">
               <template x-for="(accord, _idx) in accordsFiltrés()" :key="accord.id">
-                <div @click="ouvrirDetailFormule(accord.id)"
+                <div @click="ouvrirDetailFormule(resoudreVersionActive(accord.id))"
                      class="c-card c-card--accent cursor-pointer c-stagger-item"
                      :style="'--c-card-accent:' + getCouleurBlendFormule(accord.id) + '; animation-delay:' + (Math.min(_idx, 15) * 40) + 'ms'">
                   <!-- PHASE audit 23/08/2026 (demande Romain) — badges Personnel/Externe et
@@ -2629,7 +2629,7 @@
             <template x-for="_v in [formules.searchTextDebounced + '|' + JSON.stringify(formules.filtreOrigin) + '|' + JSON.stringify(formules.filtreStatut) + '|' + JSON.stringify(formules.filtreFamille) + '|' + formules.filtreOrigineEcole + '|' + formules.sortBy + '|' + formules.sortDesc + '|' + formules.activeTab]" :key="_v">
             <div class="grid grid-cols-3 gap-6">
               <template x-for="(formule, _idx) in formulesUniquementFiltrées()" :key="formule.id">
-                <div @click="ouvrirDetailFormule(formule.id)"
+                <div @click="ouvrirDetailFormule(resoudreVersionActive(formule.id))"
                      class="c-card c-card--accent cursor-pointer c-stagger-item"
                      :style="'--c-card-accent:' + getCouleurBlendFormule(formule.id) + '; animation-delay:' + (Math.min(_idx, 15) * 40) + 'ms'">
                   <!-- PHASE audit 23/08/2026 (demande Romain) — badges Personnel/Externe et
@@ -2729,7 +2729,7 @@
                          x-show="getFormuleById(formules.detailId).duplique_de_id">
                       <template x-if="getFormuleById(formules.detailId).duplique_de_id && getFormuleById(getFormuleById(formules.detailId).duplique_de_id)">
                         <button type="button" class="t2 text-ivoire/50 hover:text-ivoire/80 underline decoration-dotted"
-                                @click="ouvrirDetailFormule(getFormuleById(formules.detailId).duplique_de_id)">
+                                @click="ouvrirDetailFormule(resoudreVersionActive(getFormuleById(formules.detailId).duplique_de_id))">
                           <span x-text="'Voir la grand-mère — ' + getFormuleById(getFormuleById(formules.detailId).duplique_de_id).nom"></span>
                         </button>
                       </template>
@@ -2981,7 +2981,7 @@
                        @click="formules.detailId !== getRacineFormule(formules.detailId) && ouvrirDetailFormule(getRacineFormule(formules.detailId))">
                     <span class="inline-block w-1.5 h-1.5 rounded-full shrink-0" :style="getFormuleById(getRacineFormule(formules.detailId)).est_version_active !== false ? 'background:var(--color-success)' : 'background:transparent'"></span>
                     <span class="t1 text-ivoire flex-1" x-text="'Mère — ' + getFormuleById(getRacineFormule(formules.detailId)).nom"></span>
-                    <span class="t2 text-ivoire/40" x-text="getFormuleById(getRacineFormule(formules.detailId)).cree_le || ''"></span>
+                    <span class="t2 text-ivoire/40" x-text="formaterDateVersion(getFormuleById(getRacineFormule(formules.detailId)).cree_le)"></span>
                   </div>
                   <template x-for="version in getVersions(getRacineFormule(formules.detailId))" :key="version.id">
                     <div class="flex items-center gap-3 py-[9px] c-clickable-row"
@@ -3005,7 +3005,7 @@
                                 class="t2 text-ivoire/40 hover:text-ivoire/80" title="Définir comme version active">Activer</button>
                       </span>
                       <span class="flex-1"></span>
-                      <span class="t2 text-ivoire/40" x-text="version.cree_le || ''"></span>
+                      <span class="t2 text-ivoire/40" x-text="formaterDateVersion(version.cree_le)"></span>
                       <span class="c-badge-status" :class="'c-badge-status--' + (version.statut === 'validée' ? 'validee' : version.statut === 'archivée' ? 'archivee' : version.statut === 'exercice' ? 'exercice' : 'brouillon')" x-text="version.statut"></span>
                     </div>
                   </template>

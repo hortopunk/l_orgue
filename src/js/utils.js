@@ -81,6 +81,25 @@ function formaterDateHeure(isoString) {
 }
 
 /**
+ * Formate une date/heure ISO pour l'Arborescence de versions (DD/MM/YYYY - HH:MM).
+ * Distincte de formaterDateHeure() (fr-FR "DD/MM/YYYY HH:MM", sans tiret,
+ * utilisée par l'autosave/l'historique) — séparateur demandé par Romain
+ * spécifique à ce bloc, ne pas fusionner avec formaterDateHeure().
+ * @param {string} isoString
+ * @returns {string}
+ */
+function formaterDateVersion(isoString) {
+  if (!isoString) return '';
+  const d = new Date(isoString);
+  const jour = String(d.getDate()).padStart(2, '0');
+  const mois = String(d.getMonth() + 1).padStart(2, '0');
+  const annee = d.getFullYear();
+  const h = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+  return `${jour}/${mois}/${annee} - ${h}:${min}`;
+}
+
+/**
  * Génère un horodatage pour nom de fichier d'archive (YYYY-MM-DD_HHhMM).
  * @returns {string}
  */
