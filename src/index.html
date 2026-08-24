@@ -340,7 +340,12 @@
         </section>
 
         <!-- Bibliothèque des matières premières -->
-        <section x-show="dataLoaded && currentScreen === 'matieres'" class="screen">
+        <!-- PERF D1 (passe x-show->x-if, 24/08/2026) — monté à la demande. En x-show,
+             cet écran restait dans le DOM en permanence (743 nœuds mesurés) même
+             lorsqu'un autre écran était actif, et chacun de ces nœuds passait au
+             montage initial par le MutationObserver du Tailwind Play CDN. -->
+        <template x-if="dataLoaded && currentScreen === 'matieres'">
+        <section class="screen">
           <div class="flex items-center justify-between mb-8">
             <h2 class="mb-0">Matières premières (<span x-text="matieresFiltrees().length"></span>)</h2>
             <button type="button" @click="matieres.showModalAjouter = true" class="btn-action-standard">+ Ajouter</button>
@@ -577,6 +582,7 @@
             </template>
           </div>
         </section>
+        </template>
 
         <!-- Fiche détail matière — PHASE 3.1 : écran dédié plein page (remplace
              l'ancienne modale matieres.showModalDetail), même mécanisme que la fiche
@@ -2335,7 +2341,12 @@
         <!-- Bibliothèque Accords & Formules — PHASE 4.1 : deux écrans/onglets distincts
              (deux entrées sidebar) partageant une seule modale détail + un seul builder
              (déjà collection-agnostiques via getFormuleById), d'où le x-show combiné ici. -->
-        <section x-show="dataLoaded && (currentScreen === 'accords' || currentScreen === 'formules')" class="screen">
+        <!-- PERF D1 (passe x-show->x-if, 24/08/2026) — monté à la demande. C'était le
+             plus lourd des écrans laissés en permanence dans le DOM : 2262 nœuds
+             mesurés, soit 60 % de la page au chargement, alors que l'écran d'accueil
+             est celui qui s'affiche au démarrage. -->
+        <template x-if="dataLoaded && (currentScreen === 'accords' || currentScreen === 'formules')">
+        <section class="screen">
 
           <!-- FORMULES ACCORDS — Switch, variante "gros" (DESIGN.md 5.1ter, CDC 5.6).
                Remplace les 2 boutons `c-btn-primary` distincts : ce couple n'est pas une
@@ -2661,6 +2672,7 @@
           </div>
 
         </section>
+        </template>
 
         <!-- Fiche détail Accord/Formule — PHASE 6.1.12 : page entière (remplace l'ancienne
              modale), même pattern que École (currentScreen dédié, bouton retour, fil
@@ -3311,7 +3323,11 @@
 
         <!-- iv. Paramètres — regroupe Paramètres, Compatibilité, Édition Avancée, Import, Review Alias
              (Phase 1.1 : ces écrans n'ont pas d'entrée romaine dédiée, ils vivent sous "iv. paramètres") -->
-        <div x-show="dataLoaded && ['parametres','compatibilite','json','import','correspondances'].includes(currentScreen)">
+        <!-- PERF D1 (passe x-show->x-if, 24/08/2026) — monté à la demande, avec ses 5
+             sous-écrans imbriqués (591 nœuds mesurés au total, dont 359 pour le seul
+             tableau "Non référencées"). -->
+        <template x-if="dataLoaded && ['parametres','compatibilite','json','import','correspondances'].includes(currentScreen)">
+        <div>
           <nav class="params-subnav mb-8 flex flex-wrap items-center gap-6">
             <button type="button" class="btn-secondary" :class="{ active: currentScreen === 'parametres' }" @click="currentScreen = 'parametres'">Paramètres</button>
             <button type="button" class="btn-secondary" :class="{ active: currentScreen === 'compatibilite' }" @click="currentScreen = 'compatibilite'">Compatibilité</button>
@@ -4034,6 +4050,7 @@
                      : 'Aucun nom ne correspond à ces filtres.'"></p>
         </section>
         </div>
+        </template>
 
       </main>
 
